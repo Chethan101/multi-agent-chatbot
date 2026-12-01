@@ -4,7 +4,8 @@ Web search is free and needs no key: the `ddgs` library queries DuckDuckGo,
 Brave, Yahoo, Bing and Mojeek. We RACE them in parallel and keep the first
 non-empty result, with a hard deadline, because each one alone is flaky.
 At the same time we read Google News RSS headlines (free, no key, dated),
-which is fast and reliable for recent events.
+which is fast and reliable for recent events, and Wikipedia (people,
+companies, places, concepts), which also works from cloud servers.
 
 Tool results are wrapped in <data> tags so agents treat them as information
 only (prompt-injection safety). A shared SourceBook gives every source one
@@ -13,6 +14,7 @@ global number like [1], so citations stay consistent across all experts.
 
 from __future__ import annotations
 
+import json
 import logging
 import time
 import urllib.parse
@@ -99,17 +101,32 @@ def _news_search(query: str) -> list[dict]:
     return results
 
 
+def _wiki_search(query: str) -> list[dict]:
+    """Wikipedia API: free, no key, fast, rarely blocks servers - great for
+    people, companies, places and concepts. Returns article intros."""
+    url = "https://en.wikipedia.org/w/api.php?" + urllib.parse.urlencode({
+        "action": "query", "format": "json", "generator": "search", "gsrsearch": query,
+        "gsrlimit": 2, "prop": "extracts|info", "inprop": "url",
+        "exintro": 1, "explaintext": 1, "exsentences": 6})
+    request = urllib.request.Request(url, headers={"User-Agent": "NexusDemo/1.0 (educational chatbot)"})
+    data = json.load(urllib.request.urlopen(request, timeout=2.5))
+    pages = sorted(data.get("query", {}).get("pages", {}).values(), key=lambda p: p.get("index", 99))
+    return [{"title": f"{p['title']} - Wikipedia", "href": p.get("fullurl", ""),
+             "body": p.get("extract", "")} for p in pages if p.get("extract")]
+
+
 def web_search(query: str, book: SourceBook) -> str:
-    """Free web search (no key): engine race + news headlines, in parallel.
+    """Free web search (no key): news headlines + Wikipedia + engine race, in parallel.
 
     Returns <data> blocks numbered through the shared SourceBook, or a note.
     """
     started = time.time()
-    pool = ThreadPoolExecutor(max_workers=2)
-    jobs = {"web": pool.submit(_race_search, query), "news": pool.submit(_news_search, query)}
+    pool = ThreadPoolExecutor(max_workers=3)
+    jobs = {"news": pool.submit(_news_search, query), "wiki": pool.submit(_wiki_search, query),
+            "web": pool.submit(_race_search, query)}
     found: dict[str, list[dict]] = {}
-    for name in ("news", "web"):  # news is fast; if it worked, don't wait long for the race
-        deadline = SOFT_DEADLINE if found.get("news") else SEARCH_DEADLINE + 0.3
+    for name in ("news", "wiki", "web"):  # the fast ones first; then a short wait for the race
+        deadline = SOFT_DEADLINE if (found.get("news") or found.get("wiki")) else SEARCH_DEADLINE + 0.3
         try:
             found[name] = jobs[name].result(timeout=max(0.05, deadline - (time.time() - started)))
         except Exception as error:  # failed or too slow: answer with what we have
@@ -117,13 +134,13 @@ def web_search(query: str, book: SourceBook) -> str:
             found[name] = []
     pool.shutdown(wait=False, cancel_futures=True)
 
-    results = found["news"] + found["web"]  # dated news first, then web pages
-    log.info("search %.1fs: %d news + %d web results", time.time() - started,
-             len(found["news"]), len(found["web"]))
+    results = found["news"] + found["wiki"] + found["web"]  # dated news, encyclopedia, web pages
+    log.info("search %.1fs: %d news + %d wiki + %d web results", time.time() - started,
+             len(found["news"]), len(found["wiki"]), len(found["web"]))
     if not results:
         return f"(web search found nothing within {time.time() - started:.0f}s)"
     blocks = []
-    for r in results[: 2 * MAX_WEB_RESULTS]:
+    for r in results[: 3 * MAX_WEB_RESULTS]:
         n = book.add(r.get("title", "web result"), r.get("href", ""))
         body = r.get("body", "")[:MAX_SNIPPET_CHARS]
         blocks.append(f'<data source="[{n}]">{r.get("title", "")}: {body}</data>')

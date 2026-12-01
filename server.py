@@ -37,6 +37,7 @@ from llm import LLMClient, get_setting, load_config, warm_up
 from rag import build_index
 
 APP_NAME = "Nexus"
+APP_VERSION = "1.2"               # shown by /api/info, to check which build is live
 WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_SESSIONS = 50                 # in-memory document sessions (oldest dropped)
 MAX_FILE_BYTES = 10 * 1024 * 1024 # 10 MB per uploaded file
@@ -150,7 +151,7 @@ def public_url() -> str:
 async def info() -> dict:
     """Public info for the UI. Deliberately no provider, model or key details."""
     config = load_config()
-    return {"name": APP_NAME, "demo": LLMClient(config).demo,
+    return {"name": APP_NAME, "version": APP_VERSION, "demo": LLMClient(config).demo,
             "password": bool(get_setting("APP_PASSWORD")),
             "lan_url": lan_url(), "public_url": public_url()}
 

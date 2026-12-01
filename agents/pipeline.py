@@ -68,10 +68,18 @@ async def run_multi_agent(client: LLMClient, question: str, history: list[dict],
 
     # 1) Planner (streams its own reply for simple messages)
     emit("planner_start")
+    streamed = {"direct": False}
+
+    def planner_answer_token(text: str) -> None:
+        streamed["direct"] = True
+        emit("answer_token", text=text)
+
     plan, raw, fell_back = await make_plan(client, question, history, ctx.available(),
-                                           on_answer_token=_answer_tokens(emit),
+                                           on_answer_token=planner_answer_token,
                                            on_plan_token=lambda t: emit("planner_token", text=t),
                                            doc_excerpts=doc_excerpts)
+    if streamed["direct"] and plan.mode == "team":
+        emit("answer_reset")  # the Planner changed its mind: clear the text already shown
     note = "\n\n(JSON invalid -> fallback: one General Expert)" if fell_back else ""
     trace.append({"agent": "Planner", "output": raw + note})
     if ctx.doc_index is not None and not any("docs" in e.tools for e in plan.experts):

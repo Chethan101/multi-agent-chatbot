@@ -61,41 +61,82 @@ def fallback_plan(tools: list[str]) -> Plan:
         tools=tools)])
 
 
+# A "direct" reply that isn't an answer: the model deferring or refusing.
+# Such replies are never shown; the question goes to a research expert instead.
+DEFERRAL_RE = re.compile(
+    r"\b(i will|i'll|let me|i need to|i would need to|i'd need to)\s+(first\s+)?"
+    r"(check|look|search|find|retrieve|verify|delegate|get back|research|browse)"
+    r"|\bi\s+(do not|don't|cannot|can't|am unable to|am not able to|have no)\s+"
+    r"(have\s+)?(access|browse|search|look|retrieve|provide real|real-time|internet)"
+    r"|\bas an ai\b|\bknowledge cut-?off\b|\breal-time (data|information|access)\b"
+    r"|\bdelegat(e|ing)\b|\{\s*\"mode\"",
+    re.IGNORECASE)
+HOLD_CHARS = 80   # look at this much of a direct reply before showing it
+
+
 class _DirectStreamer:
-    """Watches the Planner's stream; if it starts with DIRECT, forwards the rest."""
+    """Watches the Planner's stream. If it starts with DIRECT, forwards the
+    reply - but first holds ~80 characters to catch non-answers ("I'll check")."""
 
     def __init__(self, on_answer_token, on_plan_token):
         self.buffer = ""
-        self.mode = ""            # "", "direct" or "team"
+        self.held = ""
+        self.mode = ""            # "", "holding", "direct", "deferred" or "team"
         self.on_answer_token = on_answer_token
         self.on_plan_token = on_plan_token
+
+    def _release_or_defer(self, final: bool = False) -> None:
+        if DEFERRAL_RE.search(self.held):
+            self.mode = "deferred"          # never shown; pipeline switches to a team
+        elif final or len(self.held) >= HOLD_CHARS:
+            self.mode = "direct"
+            if self.held:
+                self.on_answer_token(self.held)
+            self.held = ""
 
     def __call__(self, piece: str) -> None:
         if self.mode == "direct":
             self.on_answer_token(piece)
         elif self.mode == "team":
             self.on_plan_token(piece)
-        else:
+        elif self.mode == "holding":
+            self.held += piece
+            self._release_or_defer()
+        elif self.mode == "":
             self.buffer += piece
             head = self.buffer.lstrip("` \n*")
             if len(head) < 6 and "\n" not in head:
                 return  # not enough text yet to decide
             if head.upper().startswith("DIRECT"):
-                self.mode = "direct"
-                rest = DIRECT_RE.sub("", self.buffer.lstrip("` \n"), count=1)
-                if rest:
-                    self.on_answer_token(rest)
+                self.mode = "holding"
+                self.held = DIRECT_RE.sub("", self.buffer.lstrip("` \n"), count=1)
+                self._release_or_defer()
             else:
                 self.mode = "team"
                 self.on_plan_token(self.buffer)
 
+    def finish(self) -> None:
+        """Stream ended: a short direct reply may still be held back."""
+        if self.mode == "holding":
+            self._release_or_defer(final=True)
+        elif self.mode == "" and DIRECT_RE.match(self.buffer.lstrip("` \n")):
+            self.mode, self.held = "holding", DIRECT_RE.sub("", self.buffer.lstrip("` \n"), count=1)
+            self._release_or_defer(final=True)
+
+
+TEAM_JSON_RE = re.compile(r'\{\s*"mode"\s*:\s*"team"')
+
 
 def parse_plan(raw: str, tools: list[str]) -> tuple[Plan, bool]:
     """Turn the Planner's full reply into a Plan. Returns (plan, used_fallback)."""
-    if DIRECT_RE.match(raw.lstrip("` \n")):
+    # Small models sometimes write "DIRECT ... I'll delegate ... {"mode": "team"...}":
+    # a team plan hidden in a direct reply means the Planner wants a team.
+    if DIRECT_RE.match(raw.lstrip("` \n")) and not TEAM_JSON_RE.search(raw):
         answer = DIRECT_RE.sub("", raw.lstrip("` \n"), count=1).strip()
-        if answer:
+        if answer and not DEFERRAL_RE.search(answer[:HOLD_CHARS]):
             return Plan(mode="direct", answer=answer), False
+        if answer:                       # a non-answer: research it instead
+            return research_plan(tools), False
     try:
         plan = Plan.model_validate(parse_json(raw))
     except (ValueError, ValidationError):
@@ -117,7 +158,16 @@ async def make_plan(client, question: str, history: list[dict], tools: list[str]
     extra = f"DOCUMENT EXCERPTS (from the user's uploaded files):\n{doc_excerpts}" if doc_excerpts else ""
     raw = await client.stream("smart", PLANNER_SYSTEM.format(tools_hint=hint),
                               user_block(question, history, extra), streamer)
-    if streamer.mode == "" and streamer.buffer and on_answer_token and DIRECT_RE.match(streamer.buffer.lstrip("` \n")):
-        on_answer_token(DIRECT_RE.sub("", streamer.buffer.lstrip("` \n"), count=1))  # very short reply
+    streamer.finish()
+    if streamer.mode == "deferred":   # "I'll check..." / "I can't access...": research it instead
+        return research_plan(tools), raw + "\n\n(non-answer caught -> Research Analyst)", False
     plan, fell_back = parse_plan(raw, tools)
     return plan, raw, fell_back
+
+
+def research_plan(tools: list[str]) -> Plan:
+    """One expert that researches and answers anything (web + docs + own knowledge)."""
+    return Plan(mode="team", experts=[ExpertSpec(
+        name="Research Analyst",
+        instruction="Research the question and answer it completely, using the web results "
+                    "and your own knowledge.", tools=tools)])

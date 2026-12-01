@@ -337,6 +337,11 @@ class BotView {
         this.node("answer", "active");
         if (run.planner && run.planner.mode !== "direct" && !state.opts.deep) break;
         break;
+      case "answer_reset":  // Planner switched from a direct reply to a team: start over
+        cancelAnimationFrame(this.raf); this.raf = 0;
+        this.data.text = ""; this.shown = 0; this.firstToken = null;
+        this.answerEl.innerHTML = "";
+        break;
       case "answer_token":
         if (!this.firstToken) {
           this.firstToken = ev.t;
