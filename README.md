@@ -16,7 +16,7 @@ ChatGPT app.
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Chethan101/multi-agent-chatbot)
 
-- 🔗 **Live demo:** `https://<your-app>.onrender.com` *(after deploying; see "Use it from anywhere")*
+- 🔗 **Live demo:** <https://nexus-zhdy.onrender.com> *(password-protected; free hosting sleeps when idle, so the first visit can take about a minute)*
 - 🎬 **Demo video/GIF:** `docs/demo.gif` *(record one with ScreenToGif or OBS, both free)*
 
 ---
