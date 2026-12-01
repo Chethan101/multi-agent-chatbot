@@ -14,7 +14,9 @@ It works for **any domain**, costs **nothing** to run (free tiers only), needs
 under 500 MB, and runs on a laptop. You can install it on your phone like the
 ChatGPT app.
 
-- 🔗 **Live demo:** `http://<your-laptop-ip>:8000` on your Wi-Fi *(see "Run on your phone")*
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Chethan101/multi-agent-chatbot)
+
+- 🔗 **Live demo:** `https://<your-app>.onrender.com` *(after deploying; see "Use it from anywhere")*
 - 🎬 **Demo video/GIF:** `docs/demo.gif` *(record one with ScreenToGif or OBS, both free)*
 
 ---
