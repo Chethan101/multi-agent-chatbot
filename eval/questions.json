@@ -1,0 +1,22 @@
+[
+  {"id": 1, "domain": "general", "question": "What is the capital of Australia?"},
+  {"id": 2, "domain": "science", "question": "Why is the sky blue? Explain it simply and mention why sunsets are red."},
+  {"id": 3, "domain": "finance", "question": "Compare renting vs buying a home: what should a first-time buyer consider financially?"},
+  {"id": 4, "domain": "finance", "question": "What is the difference between an index fund and an actively managed fund, and which suits a beginner?"},
+  {"id": 5, "domain": "health", "question": "What are the pros and cons of intermittent fasting for energy and sleep?"},
+  {"id": 6, "domain": "health", "question": "How much water should an adult drink per day?"},
+  {"id": 7, "domain": "software", "question": "Should a small startup choose PostgreSQL or MongoDB for a new web app? Compare trade-offs."},
+  {"id": 8, "domain": "software", "question": "What does the Python 'with' statement do?"},
+  {"id": 9, "domain": "education", "question": "Plan a 4-week study schedule to learn SQL for data analysis, with weekly goals."},
+  {"id": 10, "domain": "history", "question": "What were the main causes of World War I, and how did they interact?"},
+  {"id": 11, "domain": "travel", "question": "Plan a 3-day budget trip to Rome for a first-time visitor."},
+  {"id": 12, "domain": "law", "question": "What is the difference between a trademark, a copyright and a patent?"},
+  {"id": 13, "domain": "business", "question": "How should a small online bakery choose between Instagram ads and Google ads? Compare strategy and costs."},
+  {"id": 14, "domain": "math", "question": "What is the derivative of x^3 + 2x?"},
+  {"id": 15, "domain": "environment", "question": "Compare solar and wind energy for a small rural community: cost, reliability and land use."},
+  {"id": 16, "domain": "psychology", "question": "What evidence-based steps help reduce procrastination?"},
+  {"id": 17, "domain": "cooking", "question": "How can I substitute eggs in baking, and which substitute works best for cakes vs cookies?"},
+  {"id": 18, "domain": "career", "question": "Should a junior developer specialise early or stay a generalist? Give pros, cons and a recommendation."},
+  {"id": 19, "domain": "ai", "question": "Explain retrieval-augmented generation (RAG) and when it is better than fine-tuning."},
+  {"id": 20, "domain": "general", "question": "Who wrote 'Pride and Prejudice'?"}
+]

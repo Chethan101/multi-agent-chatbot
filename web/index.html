@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+  <meta name="theme-color" content="#07080F">
+  <meta name="description" content="Nexus - a multi-agent AI assistant: a planner, parallel experts, a checker and an answer agent working together.">
+  <!-- installable app (PWA) -->
+  <link rel="manifest" href="/manifest.webmanifest">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Nexus">
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
+  <link rel="icon" type="image/png" href="/icons/favicon-64.png">
+  <title>Nexus</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+  <div class="gridlines" aria-hidden="true"></div>
+
+  <div class="app">
+    <!-- ============ sidebar ============ -->
+    <aside class="sidebar" id="sidebar" aria-label="Chats">
+      <div class="brand">
+        <img src="/icons/icon-192.png" alt="">
+        <div><b>Nexus</b><span>Multi-Agent Intelligence</span></div>
+      </div>
+      <button class="new-chat" id="newChat" type="button">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+        New chat <kbd>Ctrl K</kbd>
+      </button>
+      <div class="side-label">Recent</div>
+      <nav class="history" id="history"></nav>
+      <div class="side-foot">
+        <button class="side-btn" id="installBtn" type="button" hidden>
+          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg> Install app
+        </button>
+        <button class="side-btn desktop-only" id="phoneBtn" type="button">
+          <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg> Open on your phone
+        </button>
+        <div class="engine"><span class="dot" id="engineDot"></span><span id="engineText">Connecting…</span></div>
+      </div>
+    </aside>
+    <div class="scrim" id="scrim"></div>
+
+    <!-- ============ main ============ -->
+    <main class="main">
+      <header class="topbar">
+        <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open chats">
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+        </button>
+        <div class="top-title" id="chatTitle">Nexus</div>
+        <div class="pill" id="topPill"><span class="pulse"></span><span id="topPillText">4 agents online</span></div>
+        <button class="icon-btn mobile-only" id="newChatTop" type="button" aria-label="New chat">
+          <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+        </button>
+      </header>
+
+      <section class="scroller" id="scroller">
+        <!-- empty state -->
+        <div class="welcome" id="welcome">
+          <div class="orb"><img src="/icons/icon-192.png" alt=""></div>
+          <p class="hello" id="hello">Good day</p>
+          <h1>What should we figure out today?</h1>
+          <p class="sub">One question, a whole team of AI agents: planned, researched in parallel, fact-checked and merged into one answer - live.</p>
+
+          <div class="flowrow">
+            <div class="fnode"><span class="fi">🧭</span><div><b>Planner</b><small>reads &amp; routes</small></div></div>
+            <span class="farrow"></span>
+            <div class="fnode"><span class="fi">🧑‍🔬</span><div><b>Experts</b><small>parallel research</small></div></div>
+            <span class="farrow"></span>
+            <div class="fnode"><span class="fi">🛡️</span><div><b>Checker</b><small>verifies claims</small></div></div>
+            <span class="farrow"></span>
+            <div class="fnode"><span class="fi">✨</span><div><b>Answer</b><small>sources + confidence</small></div></div>
+          </div>
+
+          <div class="suggest" id="suggest"></div>
+          <div class="specs">
+            <span>parallel agents</span><span>live web search</span><span>self-verification</span><span>document RAG</span><span>streaming</span>
+          </div>
+        </div>
+        <div class="thread" id="thread"></div>
+      </section>
+
+      <footer class="composer-wrap">
+        <div class="attachments" id="attachments"></div>
+        <form class="composer" id="composer" autocomplete="off">
+          <textarea id="input" rows="1" placeholder="Ask Nexus anything…" aria-label="Message"></textarea>
+          <div class="composer-row">
+            <button class="icon-btn attach" id="attachBtn" type="button" title="Attach PDF or TXT" aria-label="Attach files">
+              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            </button>
+            <input type="file" id="fileInput" accept=".pdf,.txt,application/pdf,text/plain" multiple hidden>
+            <div class="chips" id="chips">
+              <button type="button" class="chip" data-opt="deep" title="Checker reviews first, flagged experts revise, then answer">🧠 Deep check</button>
+              <button type="button" class="chip" data-opt="view" title="Show how the agents work, live">🧬 Agent view</button>
+            </div>
+            <button class="send" id="sendBtn" type="submit" aria-label="Send" disabled>
+              <svg class="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
+              <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
+            </button>
+          </div>
+        </form>
+        <div class="disclaimer">Nexus can make mistakes. Check important info.</div>
+      </footer>
+    </main>
+  </div>
+
+  <!-- open on phone -->
+  <dialog id="phoneDialog" class="dlg">
+    <h3>Open Nexus on your phone</h3>
+    <p id="phoneHint">Connect your phone to the same Wi-Fi, then scan:</p>
+    <img id="qrImg" alt="QR code" width="220" height="220">
+    <code id="lanUrl"></code>
+    <ol>
+      <li><b>iPhone</b>: Safari → Share → <i>Add to Home Screen</i></li>
+      <li><b>Android</b>: Chrome → ⋮ → <i>Add to Home screen</i></li>
+    </ol>
+    <form method="dialog"><button class="btn">Done</button></form>
+  </dialog>
+
+  <!-- optional password -->
+  <dialog id="lockDialog" class="dlg">
+    <h3>🔒 Private demo</h3>
+    <p>Enter the password to continue.</p>
+    <form id="lockForm"><input id="lockInput" type="password" placeholder="Password" autocomplete="current-password"><button class="btn" type="submit">Unlock</button></form>
+  </dialog>
+
+  <div class="toast" id="toast" role="status"></div>
+  <script src="/app.js"></script>
+</body>
+</html>
