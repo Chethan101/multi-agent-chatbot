@@ -1,0 +1,16 @@
+# secrets
+.env
+.streamlit/secrets.toml
+
+# downloaded tools / build output
+bin/
+dist/
+
+# python
+venv/
+.venv/
+__pycache__/
+*.pyc
+
+# eval output (commit it on purpose if you want to show results)
+# eval/results.csv

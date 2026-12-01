@@ -1,0 +1,17 @@
+# Render "Blueprint": free, always-reachable https hosting for Nexus.
+# Render reads this file when you choose  New + > Blueprint  and pick this repo.
+# Secret values (sync: false) are asked for in the Render dashboard - never stored here.
+services:
+  - type: web
+    name: nexus
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /api/info
+    envVars:
+      - key: LLM_PROVIDER
+        value: google_genai
+      - key: GOOGLE_API_KEY
+        sync: false
+      - key: APP_PASSWORD
+        sync: false

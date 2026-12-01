@@ -1,0 +1,12 @@
+# Look & feel (safe to commit: no secrets here)
+[theme]
+base = "dark"
+primaryColor = "#D97757"
+backgroundColor = "#1F1E1D"
+secondaryBackgroundColor = "#262624"
+textColor = "#ECEAE4"
+font = "sans serif"
+
+[client]
+toolbarMode = "minimal"      # hide the developer menu for visitors
+showSidebarNavigation = false

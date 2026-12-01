@@ -1,0 +1,10 @@
+.env
+.streamlit/secrets.toml
+venv/
+.venv/
+bin/
+dist/
+__pycache__/
+*.pyc
+eval/results.csv
+.git/
