@@ -60,7 +60,7 @@ header[data-testid="stHeader"] {background: transparent;}
 .how b {display: block; font-size: .92rem; margin-bottom: .2rem;}
 .how span {opacity: .7;}
 @media (max-width: 640px) {.how {grid-template-columns: repeat(2, 1fr);}}
-/* user messages: right-aligned bubble, like ChatGPT / Claude */
+/* user messages: right-aligned bubble, like ChatGPT */
 [data-testid="stChatMessage"] {background: transparent; padding: .4rem 0;}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) {flex-direction: row-reverse;}
 [data-testid="stChatMessage"]:has([data-testid="stChatMessageAvatarUser"]) [data-testid="stChatMessageContent"] {
