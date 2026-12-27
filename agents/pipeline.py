@@ -1,6 +1,9 @@
 """Orchestrator: Planner -> Executor (parallel experts) -> Checker -> Answer.
 
-Two modes:
+A question that only needs facts gets one expert, and this expert answers the user
+directly: Planner -> Expert. There is nothing to merge, and the fact check follows anyway.
+
+Two modes for two or three experts:
 - FAST (default): the Answer agent starts streaming as soon as the experts are
   done, while the Checker verifies the same expert answers IN PARALLEL. Its
   verdict arrives as a "Verified" badge or as "Checker notes" (and lowers the
@@ -8,8 +11,9 @@ Two modes:
 - DEEP: Checker first; flagged experts revise once; then the Answer streams.
 
 Speed tricks used in both modes: token streaming everywhere, simple messages
-answered by the Planner itself, and a speculative web search that starts at
-the same time as the Planner.
+answered by the Planner itself, and a web search that starts at the same time
+as the Planner. A follow-up ("and who is the captain?") means nothing to a search
+engine, so it is searched with the words the Planner writes first in its plan.
 
 Run from the terminal (demo mode needs no key):
     python -m agents.pipeline "How should I plan a budget for a small startup?"
@@ -25,14 +29,14 @@ import sys
 from dataclasses import dataclass, field
 
 from agents import no_op
-from agents.answer import LOWER, FinalAnswer, answer_alone, compose
+from agents.answer import LOWER, FinalAnswer, answer_alone, answer_as, compose
 from agents.checker import check
-from agents.executor import ToolContext, evidence_block, revise_expert, run_team
+from agents.executor import ExpertResult, ToolContext, evidence_block, gather_context, revise_expert, run_team
 from agents.planner import make_plan
 from llm import LLMClient, Stats, load_config
 from tools import doc_search
 
-MIN_WORDS_FOR_SPECULATIVE_SEARCH = 4   # don't search the web for "hi"
+MIN_WORDS_FOR_EARLY_SEARCH = 4   # don't search the web for "hi"
 
 
 @dataclass
@@ -63,8 +67,8 @@ async def run_multi_agent(client: LLMClient, question: str, history: list[dict],
     if ctx.doc_index is not None:
         doc_excerpts = await asyncio.to_thread(doc_search, question, ctx.doc_index, ctx.book)
     doc_sources = list(ctx.book.sources)          # numbered [1..k] before any web results
-    if len(question.split()) >= MIN_WORDS_FOR_SPECULATIVE_SEARCH:
-        ctx.start_web_search(question)  # runs while the Planner thinks
+    if not history and len(question.split()) >= MIN_WORDS_FOR_EARLY_SEARCH:
+        ctx.start_search(question)  # runs while the Planner thinks
 
     # 1) Planner (streams its own reply for simple messages)
     emit("planner_start")
@@ -77,6 +81,7 @@ async def run_multi_agent(client: LLMClient, question: str, history: list[dict],
     plan, raw, fell_back = await make_plan(client, question, history, ctx.available(),
                                            on_answer_token=planner_answer_token,
                                            on_plan_token=lambda t: emit("planner_token", text=t),
+                                           on_search=ctx.start_reading,
                                            doc_excerpts=doc_excerpts)
     if streamed["direct"] and plan.mode == "team":
         emit("answer_reset")  # the Planner changed its mind: clear the text already shown
@@ -101,6 +106,19 @@ async def run_multi_agent(client: LLMClient, question: str, history: list[dict],
         trace.append({"agent": "Answer (direct)", "output": final.to_markdown()})
         emit("answer_done", answer=final)
         return _result(client, final, "direct", trace)
+
+    if fast and len(plan.experts) == 1:                 # nothing to merge: the expert answers the user
+        expert = plan.experts[0]
+        emit("experts_start", experts=plan.experts)
+        context = await gather_context(expert, question, ctx)
+        if context:
+            emit("expert_tools", name=expert.name, tools=expert.tools)
+        emit("answer_start")
+        final = await answer_as(client, expert, question, history, context, ctx.book, _answer_tokens(emit))
+        emit("expert_done", result=ExpertResult(spec=expert, answer="", context=context))
+        trace.append({"agent": f"Expert: {expert.name}", "output": final.to_markdown()})
+        emit("answer_done", answer=final)
+        return _result(client, final, "team", trace)
 
     # 2) Executor: experts in parallel (each streams its tokens)
     results = await run_team(client, plan.experts, question, history, ctx, emit)

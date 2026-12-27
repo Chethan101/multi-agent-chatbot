@@ -1,8 +1,8 @@
 # Nexus
 
-A chatbot that splits a question between two or three AI experts, lets a
-checker read their notes, and then compares the facts in the answer with web
-pages, using a small language model that runs on the server itself.
+A chatbot that gives a question to one, two or three AI experts, who read web
+pages about it. Then it compares the facts in the answer with its sources, using
+a small language model that runs on the server itself.
 
 **Live demo:** <https://nexus-zhdy.onrender.com> (needs a password, because it
 runs on a small free AI allowance; the first visit can take a minute while the
@@ -16,27 +16,45 @@ free server wakes up)
 flowchart LR
     Q[Question] --> P[Planner]
     P -->|simple| D[Quick reply]
-    P -->|bigger| X[1 to 3 experts, side by side]
-    W[(Web search,<br/>your files)] --> X
+    P -->|facts| O[1 expert writes<br/>the answer]
+    P -->|several sides| X[2 or 3 experts,<br/>side by side]
+    W[(Web pages,<br/>your files)] --> O
+    W --> X
     X --> C[Checker]
     X --> A[Answer]
-    D --> F[Fact check]
     C --> A
+    D --> F[Fact check]
+    O --> F
     A --> F
     F --> R[Each fact: matches, disagrees<br/>or not found, with the source]
 ```
 
 1. The **planner** answers simple messages itself. For anything bigger it picks
-   up to three experts and tells each one what to look at.
-2. The **experts** work at the same time, with web results and your files.
-3. The **checker** reads their notes for mistakes. Normally it does this while
-   the answer is being written, and its notes are shown under the answer. With
-   **Deep check** the experts fix the mistakes first, which takes longer.
+   up to three experts, tells each one what to look at, and writes the words to
+   search for.
+2. The **experts** work with web pages and your files. A question for facts needs
+   only one expert, who writes the answer directly. For comparisons, plans and
+   advice, two or three work at the same time.
+3. The **checker** reads the notes of a team for mistakes. Normally it does this
+   while the answer is being written, and its notes are shown under the answer.
+   With **Deep check** the experts fix the mistakes first, which takes longer.
 4. The **answer** appears word by word, with numbered sources.
 5. The **fact check** runs when the answer is already on the screen.
 
 "Show work" under a question draws this for the real answer: who worked on it,
 what they wrote and how long each step took.
+
+## Where the facts come from
+
+1. Google News, Wikipedia and two free search engines are asked at the same time,
+   while the planner is still thinking ([tools.py](tools.py)).
+2. A follow-up such as "check now" means nothing to a search engine. Then the
+   planner's words are used, which contain the names from the chat. They are also
+   used for a second search if the question itself found little.
+3. A headline says that a team bought five players. Their names and prices are in
+   a table further down the page. So Nexus opens the pages and picks the
+   paragraphs and table rows that fit the question ([pages.py](pages.py)). This
+   needs no AI call.
 
 ## The fact check
 
@@ -54,7 +72,9 @@ evidence itself ([factcheck.py](factcheck.py)):
 3. A small language model for natural language inference reads each passage with
    the fact and decides: supports it, contradicts it, or neither. It runs on the
    server's processor and uses no AI quota. A match only counts if every number
-   in the fact is also in the source.
+   in the fact is also in the source. A table row is read as "Name Tom Curran,
+   Country ENG". It can support a fact, but never contradict one, because the
+   model was made for sentences.
 4. When a passage contradicts a fact and no other page supports it, the big
    model is asked for a second opinion. Only if both agree, the fact is shown as
    "Disagrees", next to the sentence from the source.
@@ -72,7 +92,7 @@ converted it to ONNX with 8-bit weights so that it fits on a free server with
 
 ### How well it works
 
-Tested on 12 answers that Nexus gave to questions I had not used while building
+Tested with version 1.4 on 12 answers that Nexus gave to questions I had not used while building
 the check. Then I planted 27 errors in the same answers (other years, numbers,
 names and places) and checked them again ([script](eval/factcheck_eval.py),
 [results](eval/factcheck_results.json)):
@@ -85,6 +105,18 @@ names and places) and checked them again ([script](eval/factcheck_eval.py),
 The one mistake: Nexus wrote that Gustave Eiffel built the framework of the
 Statue of Liberty. Wikipedia says so too, but the check stopped at a passage
 that credits another engineer, Joachim Giæver.
+
+Version 1.5 reads more of each page. I compared both versions on the same facts,
+but without the AI steps, so these numbers do not fit the table above:
+
+| | Version 1.4 | Version 1.5 |
+|---|---|---|
+| 80 facts: match a source | 48 | 52 |
+| 23 planted errors: contradicted by a source | 17 | 20 |
+| 23 planted errors: wrongly confirmed | 1 | 1 |
+
+The wrongly confirmed one is that Turing introduced his universal machine in
+1956. A sentence about Claude Shannon and that year misled the small model.
 
 The small model alone judged 87% of 1,475 test pairs from
 [VitaminC](https://huggingface.co/datasets/tals/vitaminc) correctly. It was partly
@@ -155,9 +187,10 @@ server.py            web server: streams what the agents do, takes uploads
 agents/              planner, experts, checker, answer, and their prompts
 factcheck.py         the fact check
 models/              the small model, and the script that converts it
-tools.py             web search (five engines, Google News, Wikipedia), source numbers
+tools.py             web search (Google News, Wikipedia, five engines), source numbers
+pages.py             reads web pages and Wikipedia articles, finds the parts that fit
 rag.py               PDF and text files: passages, embeddings, FAISS
-llm.py               AI providers, retries, sample replies without a key
+llm.py               AI providers, backup models, sample replies without a key
 web/                 the page: plain HTML, CSS and JavaScript, no build step
 eval/  tests/        measurements and automatic tests
 app.py               Streamlit version
@@ -166,7 +199,8 @@ Dockerfile render.yaml make_space.py deploy_space.py public.py *.bat    hosting 
 
 ## Speed
 
-Measured with `gemini-3.5-flash-lite` on the free tier, single runs:
+Measured with version 1.4 and `gemini-3.5-flash-lite` on the free tier, single
+runs on my laptop:
 
 | Question | First words | Complete |
 |---|---|---|
@@ -175,10 +209,15 @@ Measured with `gemini-3.5-flash-lite` on the free tier, single runs:
 | "Compare renting vs buying a home" (2 experts, web) | 3.6 s | 4.2 s |
 | "Who was the first streamer to finish GTA 6?" (1 expert, web) | 4.7 s | 5.3 s |
 
-The web search starts while the planner is still thinking, the experts run in
-parallel, and the checker normally reads their notes while the answer is being
-written. The fact check comes after "Complete" and took 2 to 12 seconds on my
-laptop, mostly waiting for Wikipedia.
+Since version 1.5 a question like the last one needs two AI calls instead of
+four, because its only expert answers directly.
+
+Free models sometimes take 10 to 20 seconds to start. If a model has not written
+a word after 2.5 seconds, the next one is asked too, and whoever starts first
+writes the reply. The slow one is then asked last for two minutes.
+
+The fact check comes after "Complete" and took 2 to 12 seconds, mostly waiting
+for Wikipedia.
 
 ## Limits
 
@@ -194,7 +233,12 @@ laptop, mostly waiting for Wikipedia.
   them refuse, it shows a clearly marked sample reply.
 - Free web search is unreliable from shared servers. Then the experts say that
   they could not confirm something.
-- Experts get one round of search. They do not browse further on their own.
+- Some pages cannot be read, because they need a sign-in, refuse programs or are
+  put together in the browser. Then only their short preview is used.
+- There are at most two rounds of search. The experts do not browse further on
+  their own.
+- Nobody checks the notes of a single expert. The fact check still reads the
+  answer, and **Deep check** always asks the checker.
 - With Groq, file search uses simple word matching, because Groq has no
   embedding service.
 - Chats are saved in the browser. Uploaded files are kept in the server's

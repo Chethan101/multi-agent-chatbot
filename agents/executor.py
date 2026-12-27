@@ -5,8 +5,9 @@ expert answers, the Executor runs the tools the Planner gave it (web / docs)
 and passes the results in as <data> context. Experts stream their tokens, so
 the UI can show them "typing" live, side by side.
 
-Speed trick: the web search is started *speculatively* at the same moment as
-the Planner (see pipeline.py), so experts usually find the results ready.
+Speed trick: the web search starts at the same moment as the Planner (see
+pipeline.py), and the pages are opened while the Planner is still writing, so
+experts usually find the results ready.
 """
 
 from __future__ import annotations
@@ -17,9 +18,10 @@ from dataclasses import dataclass, field
 from agents import no_op, user_block
 from agents.planner import ExpertSpec
 from agents.prompts import DATA_RULE, EXPERT_SYSTEM, REVISE_SYSTEM
-from tools import SourceBook, doc_search, web_search
+from pages import share_of
+from tools import Search, SourceBook, as_data, doc_search, read_pages
 
-MAX_EVIDENCE_CHARS = 5000
+MAX_EVIDENCE_CHARS = 14_000
 
 
 @dataclass
@@ -27,20 +29,36 @@ class ToolContext:
     """What tools are available for this question."""
     doc_index: object = None          # rag.DocIndex or None
     web_enabled: bool = False
+    region: str = "US"                # "IN": news and search results for India
     book: SourceBook = field(default_factory=SourceBook)
-    web_task: asyncio.Task | None = None   # speculative web search (started early)
+    search: Search | None = None      # runs in the background
+    pages: asyncio.Task | None = None # what the pages say, as <data> blocks
 
     def available(self) -> list[str]:
         return (["docs"] if self.doc_index is not None else []) + (["web"] if self.web_enabled else [])
 
-    def start_web_search(self, question: str) -> None:
-        """Kick off the web search now; experts await the same result later."""
-        if self.web_enabled and self.web_task is None:
-            self.web_task = asyncio.ensure_future(asyncio.to_thread(web_search, question, self.book))
+    def start_search(self, query: str) -> None:
+        """Look for pages now; experts await the same result later."""
+        if self.web_enabled and self.search is None:
+            self.search = Search(query, self.region)
+
+    def start_reading(self, words: str) -> None:
+        """Open the pages, because experts will need them. words: what the Planner would type
+        into a search engine. If no search is running yet, it starts with these words."""
+        if self.web_enabled and self.pages is None and words:
+            self.start_search(words)
+            self.pages = asyncio.ensure_future(self._read(words))
+
+    async def _read(self, words: str) -> str:
+        found = await asyncio.to_thread(self.search.results)
+        previews = " ".join(f"{r['title']} {r['body']}" for r in found)
+        if words != self.search.query and share_of(words, previews) < 0.5:   # the question itself did not find much
+            found = await asyncio.to_thread(Search(words, self.region).results) or found
+        return as_data(await asyncio.to_thread(read_pages, found, f"{self.search.query} {words}"), self.book)
 
     async def web_results(self, question: str) -> str:
-        self.start_web_search(question)
-        return await self.web_task if self.web_task else ""
+        self.start_reading(self.search.query if self.search else question)
+        return await self.pages if self.pages else ""
 
 
 @dataclass

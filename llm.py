@@ -46,7 +46,7 @@ class Provider:
     embed_class: str = ""    # dotted path to a FREE embeddings class ("" = none)
     embed_model: str = ""
     extra: tuple = ()        # extra constructor kwargs, e.g. (("thinking_level", "low"),)
-    backups: tuple = ()      # used while the models above are at their limit; each has its own free limit
+    backups: tuple = ()      # used while the models above are at their limit or slow; each has its own free limit
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -62,6 +62,8 @@ PROVIDERS: dict[str, Provider] = {
 }
 
 TIMEOUT_SECONDS = 45     # max time for one LLM call
+FIRST_WORD_SECONDS = 2.5 # a model that has not started by then gets company from the next one
+SLOW_SECONDS = 120       # after that, the slow one is asked last for this long
 MAX_RETRIES = 3          # retries on rate-limit / overload / timeout errors
 BACKOFF_SECONDS = 1.5    # first wait; doubles each retry (1.5, 3, 6)
 CONTINUE = "Your reply was cut off. Continue with the next word{}. Do not repeat or explain anything else."
@@ -289,6 +291,8 @@ def _shared_model(provider: str, name: str, api_key: str) -> BaseChatModel:
 
 # Models that refused a request, and until when they are left alone.
 _resting: dict[str, float] = {}
+# Models that were slow to start, and until when the others are asked first.
+_slow: dict[str, float] = {}
 
 
 def _rest(name: str, error: str) -> None:
@@ -302,6 +306,8 @@ async def warm_up(config: LLMConfig) -> str:
     client = LLMClient(config)
     if client.demo:
         return "demo"
+    for name in PROVIDERS[config.provider].backups:      # prepared, but not asked: that would cost a request
+        await asyncio.to_thread(client._model, name)
     slots = ("fast",) if config.fast_model == config.smart_model else ("fast", "smart")
     await asyncio.gather(*(client.ask(slot, "Reply with OK.", "OK?") for slot in slots))
     return client.mode_label
@@ -354,18 +360,56 @@ class LLMClient:
         if not self.demo and not config.api_key:
             self._switch_to_demo("auth")
 
-    # ---- model creation -------------------------------------------------
-    def _name(self, slot: str) -> str:
-        """The model for slot 'fast' or 'smart', or the first backup while that one is resting."""
-        first = self.config.fast_model if slot == "fast" else self.config.smart_model
-        return next((n for n in (first, *PROVIDERS[self.config.provider].backups)
-                     if _resting.get(n, 0) <= time.time()), first)
+    # ---- which model ----------------------------------------------------
+    def _chosen(self, slot: str) -> str:
+        return self.config.fast_model if slot == "fast" else self.config.smart_model
 
-    def _model(self, slot: str) -> BaseChatModel:
-        """Return (and cache) the chat model for slot 'fast' or 'smart'."""
+    def _names(self, slot: str) -> list[str]:
+        """The models for slot 'fast' or 'smart' that can be asked now, best first: the chosen
+        one, then the backups. One that was slow comes last, one that refused is left out."""
+        if self.demo:
+            return ["demo"]
+        now = time.time()
+        names = dict.fromkeys((self._chosen(slot), *PROVIDERS[self.config.provider].backups))
+        return sorted((n for n in names if _resting.get(n, 0) <= now), key=lambda n: _slow.get(n, 0) > now)
+
+    def _model(self, name: str) -> BaseChatModel:
+        """Return (and cache) a chat model."""
         if self.demo:
             return self._models.setdefault("demo", DemoChatModel())
-        return _shared_model(self.config.provider, self._name(slot), self.config.api_key)
+        return _shared_model(self.config.provider, name, self.config.api_key)
+
+    async def _first_to_start(self, names: list[str], work, writer: list[str]) -> None:
+        """Run work(name) for the first model. If it has not written a word in time, the second
+        one gets the same request too, and whoever starts first writes the reply. Free models
+        sometimes take 10 to 20 seconds to start, but hardly ever two of them at once.
+        writer: gets the name of the model that started first. Raises the error if none finishes."""
+        until = time.time() + TIMEOUT_SECONDS + 5
+        running: dict[asyncio.Task, str] = {}
+
+        def start(name: str) -> None:
+            task = asyncio.create_task(asyncio.to_thread(work, name))
+            task.add_done_callback(lambda t: t.cancelled() or t.exception())   # the slower one may fail unnoticed
+            running[task] = name
+
+        start(names[0])
+        await asyncio.wait(running, timeout=FIRST_WORD_SECONDS)
+        if len(names) > 1 and not writer and not any(task.done() for task in running):
+            log.warning("%s has not started after %.1f s, asking %s too", names[0], FIRST_WORD_SECONDS, names[1])
+            self.stats.llm_calls += 1
+            start(names[1])
+        while True:
+            done, _ = await asyncio.wait(running, timeout=max(0, until - time.time()), return_when=asyncio.FIRST_COMPLETED)
+            if not done:
+                for name in running.values():
+                    _rest(name, "timeout")
+                raise asyncio.TimeoutError
+            for task in done:
+                name, error = running.pop(task), task.exception()
+                if writer[:1] == [name] or not running:      # this one wrote the reply, or nobody is left
+                    if error:
+                        raise error
+                    return
 
     def embeddings(self):
         """Free provider embeddings, or None (RAG then uses local hashing)."""
@@ -395,10 +439,10 @@ class LLMClient:
                      on_token: TokenHandler | None = None) -> str:
         """Stream the FAST or SMART model; call on_token(text) for each piece.
 
-        If a model is at its limit, overloaded or too slow, a backup model takes over at
-        once. Without a free backup: retries with backoff, then demo mode. A reply that
-        breaks off halfway is continued once, so half an answer is not shown as if it
-        were complete. Never raises. Returns the full reply text.
+        If a model is at its limit, overloaded or slow to start, a backup model takes over.
+        Without a free backup: retries with backoff, then demo mode. A reply that breaks off
+        halfway is continued once, so half an answer is not shown as if it were complete.
+        Never raises. Returns the full reply text.
         """
         now = user_now(self.utc_offset)
         system += (f"\n\nFor the user it is now {now:%A, %d %B %Y, %I:%M %p} (UTC{now:%z}). Use this "
@@ -413,18 +457,32 @@ class LLMClient:
         parts: list[str] = []       # kept when the stream breaks off: the user has already seen it
         continued = False
 
-        for attempt in range(MAX_RETRIES + 1):
-            stop = {"flag": False}  # tells a timed-out worker thread to stop sending
-            ended = {"why": ""}
-            ask, cut = _continue(messages, "".join(parts)) if parts else (messages, "")
+        async def request(names: list[str]) -> str:
+            """One reply, or the rest of one, into parts. Returns the reason why it ended."""
+            ask, last_word = _continue(messages, "".join(parts)) if parts else (messages, "")
+            writer: list[str] = []      # the model that started first; the others stop
+            reason = ""
 
-            def work(model: BaseChatModel, ask=ask, cut=cut, stop=stop, ended=ended) -> None:
-                start = ""
-                for chunk in model.stream(ask):
-                    if stop["flag"]:
-                        break
-                    ended["why"] = (getattr(chunk, "response_metadata", None) or {}).get("finish_reason") or ended["why"]
+            def work(name: str) -> None:
+                try:
+                    write(name)
+                except Exception as error:
+                    if _error_kind(error) != "auth" and not self.demo:
+                        _rest(name, str(error))
+                    raise
+
+            def write(name: str) -> None:
+                nonlocal reason
+                start, cut = "", last_word
+                for chunk in self._model(name).stream(ask):
                     piece = _to_text(chunk.content)
+                    if piece and not writer:
+                        writer.append(name)
+                        if name != names[0]:
+                            _slow[names[0]] = time.time() + SLOW_SECONDS
+                    if writer and writer[0] != name:
+                        return
+                    reason = (getattr(chunk, "response_metadata", None) or {}).get("finish_reason") or reason
                     if cut:             # the rest starts with a word that is already on the screen
                         start = (start + piece).lstrip()
                         if len(start) < len(cut):
@@ -439,12 +497,18 @@ class LLMClient:
                         if on_token:
                             loop.call_soon_threadsafe(on_token, piece)
 
-            name = self._name(slot)
             try:
-                model = self._model(slot)
-                await asyncio.wait_for(asyncio.to_thread(work, model), TIMEOUT_SECONDS + 5)
-                if parts and not continued and attempt < MAX_RETRIES and str(ended["why"]).upper() not in ("", "STOP"):
-                    log.warning("reply cut off (%s), asking for the rest", ended["why"])
+                await self._first_to_start(names, work, writer)
+            finally:
+                writer.insert(0, "")    # whoever still writes must stop: time is up, or the visitor left
+            return str(reason).upper()
+
+        for attempt in range(MAX_RETRIES + 1):
+            names = self._names(slot) or [self._chosen(slot)]
+            try:
+                reason = await request(names)
+                if parts and not continued and attempt < MAX_RETRIES and reason not in ("", "STOP"):
+                    log.warning("reply cut off (%s), asking for the rest", reason)
                     continued = True
                     continue
                 self.stats.llm_calls += 1
@@ -452,10 +516,7 @@ class LLMClient:
                 self.stats.approx_tokens += (len(system) + len(user) + len(text)) // 4
                 return text.strip()
             except Exception as error:  # noqa: BLE001 - classified below
-                stop["flag"] = True
                 kind = _error_kind(error)
-                if kind != "auth" and not self.demo:
-                    _rest(name, str(error))
                 if parts and (continued or attempt == MAX_RETRIES):  # it broke off twice: keep what there is
                     self.stats.llm_calls += 1
                     return "".join(parts).strip()
@@ -464,8 +525,8 @@ class LLMClient:
                     continued = True
                     await asyncio.sleep(BACKOFF_SECONDS)
                     continue
-                if kind != "auth" and attempt < MAX_RETRIES and self._name(slot) != name:
-                    log.warning("%s: %s, now using %s", name, kind, self._name(slot))
+                if kind != "auth" and attempt < MAX_RETRIES and self._names(slot):
+                    log.warning("%s: %s, now using %s", names[0], kind, self._names(slot)[0])
                     continue
                 if kind in ("rate_limit", "timeout") and attempt < MAX_RETRIES:
                     await asyncio.sleep(BACKOFF_SECONDS * 2 ** attempt)

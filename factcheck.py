@@ -49,6 +49,7 @@ import numpy as np
 from agents import no_op, parse_json
 from agents.answer import LOWER
 from agents.prompts import REFEREE_SYSTEM, SPLIT_SYSTEM
+from pages import COMMON, flat, keywords, rank
 from tools import wiki_article
 
 MODEL_DIR = Path(__file__).resolve().parent / "models" / "factcheck"
@@ -240,24 +241,8 @@ async def split_facts(client, answer: str) -> list[Statement] | None:
 # --------------------------------------------------------------------------
 # 2. Passages
 # --------------------------------------------------------------------------
-COMMON = set("""a an the of to in on at by for from with and or but as is are was were be been being it its this that
-these those he she they his her their has have had do does did not no than then so such also into over under about
-which who whom whose what when where while after before during between more most other some any all can could will
-would may might one per""".split())
-
-
-def flat(text: str) -> str:
-    """Lower case, without punctuation: "1,083 ft tall." -> " 1083 ft tall"."""
-    return " " + " ".join(re.findall(r"\w+", re.sub(r"(?<=\d),(?=\d)", "", text.lower())))
-
-
 def numbers(text: str) -> set[str]:
     return set(re.findall(r"\d+", flat(text)))
-
-
-def keywords(text: str) -> set[str]:
-    """Word beginnings without common words, so 'completed' and 'completion' meet at 'comple'."""
-    return {" " + (w + " " if w[0].isdigit() else w[:6]) for w in flat(text).split() if w not in COMMON}
 
 
 @dataclass
@@ -268,6 +253,7 @@ class Passage:
     page: dict               # {"title", "location"}
     words: str               # flat premise, for the search
     own: str                 # the same without the sentence before
+    row: bool = False        # a table row
 
 
 class Library:
@@ -288,6 +274,14 @@ class Library:
         known = {p.premise for p in self.passages}
         new, before = [], ""
         for paragraph in text.splitlines():
+            if paragraph.startswith("| "):            # a table row that names its cells: see pages.py
+                row, before = paragraph[2:], ""
+                premise = f"{name}: " + row.replace(": ", " ").replace("; ", ", ")      # the model reads this better
+                if premise not in known:
+                    known.add(premise)
+                    cells = " ".join(cell.split(": ", 1)[-1] for cell in row.split("; "))
+                    new.append(Passage(row, "", premise, page, flat(premise) + " ", flat(f"{name} {cells}") + " ", row=True))
+                continue
             for sentence in split_sentences(paragraph):
                 context = before if len(before) < 300 else ""
                 premise = f"{name}: {context} {sentence}" if context else f"{name}: {sentence}"
@@ -303,15 +297,7 @@ class Library:
 
 def best_passages(claim: str, passages: list[Passage], k: int = LAST_LOOK) -> list[Passage]:
     """The passages that share the most and the rarest words with the statement (BM25)."""
-    wanted = keywords(claim)
-    hits = [[w for w in wanted if w in p.words] for p in passages]
-    seen_in = Counter(w for h in hits for w in h)
-    n = len(passages)
-    rarity = {w: math.log(1 + (n - c + 0.5) / (c + 0.5)) for w, c in seen_in.items()}
-    average = sum(len(p.own) for p in passages) / n if n else 1
-    ranked = sorted(((sum(rarity[w] * (1 if w in p.own else 0.4) for w in h) * 2.2 / (1.6 + 0.6 * len(p.own) / average), -i)
-                     for i, (h, p) in enumerate(zip(hits, passages)) if h), reverse=True)
-    return [passages[-i] for _, i in ranked[:k]]
+    return [passages[i] for _, i in rank(claim, [(p.own, p.words) for p in passages])[:k]]
 
 
 # --------------------------------------------------------------------------
@@ -420,11 +406,12 @@ def same_subject(statement: Statement, passage: Passage) -> bool:
 
 def compare(verdicts: list[Verdict], passages: list[Passage], judge: Judge, until: float = math.inf, k: int = FIRST_LOOK) -> None:
     """Let the model read the k best passages for every fact that is not found yet.
-    A contradiction is only noted: the next page may still support the fact."""
+    A contradiction is only noted: the next page may still support the fact. Table rows
+    never contradict: the model was made for sentences and misreads rows too often."""
     waiting = [(v, [p for p in best_passages(v.statement.claim, passages, k) if p.premise not in v.read])
                for v in verdicts if v.result == "missing"]
-    for rank in range(k):                             # the best one first: often one is enough
-        turn = [(v, hits[rank]) for v, hits in waiting if v.result == "missing" and rank < len(hits)]
+    for n in range(k):                                # the best one first: often one is enough
+        turn = [(v, hits[n]) for v, hits in waiting if v.result == "missing" and n < len(hits)]
         if not turn or time.time() > until:
             break
         for (v, passage), (support, _, conflict) in zip(turn, judge.read([(p.premise, v.statement.claim) for v, p in turn])):
@@ -432,7 +419,7 @@ def compare(verdicts: list[Verdict], passages: list[Passage], judge: Judge, unti
             figures = numbers(v.statement.claim)
             if support >= (SUPPORT_NUMBERS if figures else SUPPORT) and figures <= numbers(passage.premise):
                 v.result, v.passage = "found", passage
-            elif conflict >= CONTRADICT and conflict > v.doubt and same_subject(v.statement, passage):
+            elif conflict >= CONTRADICT and conflict > v.doubt and not passage.row and same_subject(v.statement, passage):
                 v.doubt, v.passage = float(conflict), passage
 
 
@@ -509,8 +496,8 @@ async def check_answer(client, answer, ctx, emit=no_op) -> None:
     if statements is None:
         statements = sentences                         # then whole sentences have to do
     library = Library()
-    if ctx.web_task is not None:
-        await ctx.web_task                             # quick answers do not wait for the web search
+    if ctx.search is not None:
+        await ctx.web_results("")                      # quick answers do not wait for the web search
     for source, body in zip(ctx.book.sources, ctx.book.texts):
         library.add(source["title"], source["location"], body)
     if ctx.doc_index is not None:

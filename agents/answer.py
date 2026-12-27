@@ -1,7 +1,8 @@
 """Answer agent: writes the final reply (streamed) with sources and confidence.
 
-Also contains the 'direct' answer (fallback for simple questions) and the
-'single-agent' baseline used for the comparison toggle and the evaluation.
+Also contains the reply of an expert who works alone, the 'direct' answer
+(fallback for simple questions) and the 'single-agent' baseline used for the
+comparison toggle and the evaluation.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ from dataclasses import dataclass, field
 
 from agents import user_block
 from agents.checker import experts_block
-from agents.prompts import ANSWER_SYSTEM, DATA_RULE, DIRECT_SYSTEM, SINGLE_SYSTEM
+from agents.prompts import ANSWER_SYSTEM, DATA_RULE, DIRECT_SYSTEM, SINGLE_SYSTEM, SOLO_SYSTEM
 from tools import SourceBook, doc_search
 
 CONFIDENCE_RE = re.compile(r"^\W*confidence\W*\s*(high|medium|low)\W*$", re.IGNORECASE | re.MULTILINE)
@@ -56,6 +57,15 @@ async def compose(client, question: str, history: list[dict], results, book: Sou
     reply = await client.stream("smart", ANSWER_SYSTEM.format(data_rule=DATA_RULE),
                                 user_block(question, history, extra), on_token)
     return finish(reply, book, "High" if approved else "Medium")
+
+
+async def answer_as(client, expert, question: str, history: list[dict], context: str,
+                    book: SourceBook, on_token=None) -> FinalAnswer:
+    """The only expert of a question writes the final reply (one call instead of three)."""
+    system = SOLO_SYSTEM.format(name=expert.name, instruction=expert.instruction, data_rule=DATA_RULE)
+    extra = f"CONTEXT FROM TOOLS (fetched today):\n{context}" if context else ""
+    reply = await client.stream("smart", system, user_block(question, history, extra), on_token)
+    return finish(reply, book, "Medium")
 
 
 async def answer_alone(client, question: str, history: list[dict], ctx, single: bool = False,

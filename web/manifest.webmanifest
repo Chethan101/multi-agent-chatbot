@@ -1,7 +1,7 @@
 {
   "name": "Nexus",
   "short_name": "Nexus",
-  "description": "Asks two or three AI experts at the same time and compares the facts in the answer with web pages.",
+  "description": "Up to three AI experts read web pages about a question, and the facts in the answer are compared with the sources.",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

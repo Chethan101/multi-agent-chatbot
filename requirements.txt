@@ -15,8 +15,9 @@ pypdf==7.2.0
 # --- Fact check: a small language model that runs on the server (no GPU, no PyTorch) ---
 onnxruntime==1.32.0
 tokenizers==1.0.1
-# --- Free web search (no API key) ---
+# --- Free web search (no API key) and reading web pages ---
 ddgs==9.16.1
+lxml==6.2.1
 # --- Config / validation ---
 python-dotenv==1.2.4
 pydantic==2.14.4

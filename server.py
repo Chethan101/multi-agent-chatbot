@@ -23,6 +23,7 @@ import socket
 import sys
 import time
 from collections import OrderedDict
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import asynccontextmanager
 from pathlib import Path
 
@@ -36,9 +37,11 @@ from agents.pipeline import run_multi_agent, run_single_agent
 from factcheck import check_answer, load_judge
 from llm import LLMClient, get_setting, load_config, warm_up
 from rag import build_index
+from tools import get_ready
 
 APP_NAME = "Nexus"
-APP_VERSION = "1.4.4"               # shown by /api/info, to check which build is live
+APP_VERSION = "1.5.0"               # shown by /api/info, to check which build is live
+INDIA = 330                       # its clock, in minutes ahead of UTC
 WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_SESSIONS = 50                 # in-memory document sessions (oldest dropped)
 MAX_FILE_BYTES = 10 * 1024 * 1024 # 10 MB per uploaded file
@@ -122,11 +125,15 @@ def serialize(event: str, data: dict, started: float) -> dict:
 # ---------------------------------------------------------------------- app --
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    # Enough threads: a slow AI model can block one for many seconds after another has taken over.
+    asyncio.get_running_loop().set_default_executor(ThreadPoolExecutor(max_workers=40))
+
     async def warm():
         try:
             label = await warm_up(load_config())
             log.info("LLM ready (%s)", "demo mode" if label == "demo" else "connected")
             if label != "demo":
+                await asyncio.to_thread(get_ready)      # the search clients
                 await asyncio.to_thread(load_judge)     # the fact-check model, ready before the first question
         except Exception as error:  # never block startup
             log.warning("warm-up failed: %s", type(error).__name__)
@@ -144,7 +151,7 @@ class ChatRequest(BaseModel):
     web: bool = True
     team: bool = True
     deep: bool = False
-    utc_offset: int = Field(default=330, ge=-840, le=840)  # user's clock: minutes ahead of UTC (India)
+    utc_offset: int = Field(default=INDIA, ge=-840, le=840)  # user's clock: minutes ahead of UTC
 
 
 def public_url() -> str:
@@ -210,19 +217,27 @@ async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
     history = [{"role": m.get("role") if m.get("role") in ("user", "assistant") else "user",
                 "content": str(m.get("content", ""))[:2000]} for m in req.history[-HISTORY_LIMIT:]]
 
+    first_words = 0.0
+
     def emit(event: str, **data) -> None:
+        nonlocal first_words
+        if event == "answer_token" and not first_words:
+            first_words = time.time() - started
         queue.put_nowait(serialize(event, data, started))
 
     async def run() -> None:
         try:
             client = LLMClient(load_config(), utc_offset=req.utc_offset)
             ctx = ToolContext(doc_index=session(req.session_id)["index"],
-                              web_enabled=req.web and not client.demo)
+                              web_enabled=req.web and not client.demo,
+                              region="IN" if req.utc_offset == INDIA else "US")
             runner = run_multi_agent if req.team else run_single_agent
             result = await runner(client, req.message.strip(), history, ctx, emit, fast=not req.deep)
             for warning in result.warnings:
                 log.warning(warning)  # already key-redacted; server log only
             a = result.answer
+            log.info("answer (%s): first words %.1fs, complete %.1fs, %d AI calls", result.mode, first_words,
+                     time.time() - started, result.stats.llm_calls)
             queue.put_nowait({
                 "type": "final", "t": round((time.time() - started) * 1000),
                 "text": a.text, "confidence": a.confidence, "sources": a.source_list,

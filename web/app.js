@@ -294,12 +294,13 @@ class AnswerView {
         + `<div class="xtext md" data-x="${i}">${active ? esc(x.text) : md(x.text)}</div>`, x.t, rails, ` style="--track:${i}"`));
     });
     rows.push(fork(false));
+    const alone = experts.length === 1 && !checker;   // one expert was enough and wrote the answer itself
     const review = checker
       ? (checker.approved ? note("Found no mistakes in the experts' notes.") : `<ul class="issues">${checker.issues.map((x) => `<li><b>${esc(x.expert)}:</b> ${esc(x.issue)}</li>`).join("")}</ul>`)
-      : note(this.stage.checker === "active" ? "Reading the experts' notes." : final ? "Was not needed." : "");
+      : note(this.stage.checker === "active" ? "Reading the experts' notes." : final ? (alone ? "Not needed, because there was only one expert." : "Was not needed.") : "");
     rows.push(step("", checker ? (checker.approved ? "done" : "warn") : this.stage.checker || "wait", "Checker", review, checker && checker.t));
     const checking = this.stage.facts === "active" || facts;
-    rows.push(step(checking ? "" : "last", final ? "done" : this.stage.answer || "wait", "Answer", note(final ? "Written from the notes above." : this.stage.answer ? "Writing." : ""), final && final.t));
+    rows.push(step(checking ? "" : "last", final ? "done" : this.stage.answer || "wait", "Answer", note(final ? (alone ? "Written by the expert directly." : "Written from the notes above.") : this.stage.answer ? "Writing." : ""), final && final.t));
     if (checking) {
       rows.push(step("last", facts ? "done" : "active", "Fact check", note(facts ? this.factsNote(facts) : "Comparing the facts with web pages."), facts && facts.t));
     }

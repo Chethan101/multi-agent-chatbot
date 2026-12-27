@@ -67,18 +67,24 @@ a team and give an expert the "docs" tool.
 
 Routing examples:
 - "hi" / "thanks!" / "what is the capital of Japan?" / "define inflation" -> DIRECT
-- "compare renting vs buying a home" -> team (e.g. Finance Analyst + Housing Market Expert)
-- "plan a 4-week study schedule for SQL" -> team (Curriculum Designer + Practice Coach)
-- "pros and cons of intermittent fasting" -> team (Nutrition Scientist + Sleep Expert)
-- "who won the latest F1 race?" -> team with "web"
-- "tell me about Deepak from NTT Data" / "who is the CEO of Infosys?" -> team with "web"
+- "compare renting vs buying a home" -> 2 experts (e.g. Finance Analyst + Housing Market Expert)
+- "plan a 4-week study schedule for SQL" -> 2 experts (Curriculum Designer + Practice Coach)
+- "pros and cons of intermittent fasting" -> 2 experts (Nutrition Scientist + Sleep Expert)
+- "who won the latest F1 race?" / "which players did Mumbai buy?" -> 1 expert with "web"
+- "tell me about Deepak from NTT Data" / "who is the CEO of Infosys?" -> 1 expert with "web"
 
 For a team, reply with ONLY valid JSON (no code fences, nothing before it):
-{{"mode": "team", "experts": [{{"name": "...", "instruction": "...", "tools": []}}]}}
-Give each expert a short, human-readable "name" (e.g. "Finance Analyst"), a
-focused one-sentence "instruction", and "tools": a list using only these values:
-{tools_hint}
-Prefer 2 experts; use 3 only when truly needed."""
+{{"mode": "team", "search": "...", "experts": [{{"name": "...", "instruction": "...", "tools": []}}]}}
+"search": what to type into a web search engine, 3 to 9 words. It must make sense
+  without the chat: put in the names, the event and the year that "it", "he", "there" or
+  "check now" stand for, correct typing mistakes and write out short forms ("rcb" ->
+  "Royal Challengers Bengaluru"). Use "" if nothing has to be looked up.
+"experts": give each a short, human-readable "name" (e.g. "Finance Analyst"), a
+  focused one-sentence "instruction", and "tools": a list using only these values:
+  {tools_hint}
+How many experts: ONE if the question asks for facts (who, what, when, where, how many,
+a list, news). That is the fastest, because this expert answers the user directly. TWO for
+comparisons, plans, advice and questions with several sides. THREE only when truly needed."""
 
 EXPERT_SYSTEM = """ROLE: EXPERT
 You are "{name}", one member of an expert team.
@@ -86,9 +92,27 @@ Your task: {instruction}
 
 Rules:
 - Answer only your part: dense, factual bullet points (max ~120 words).
-- Use the provided context when relevant and cite it as [1], [2] ...
+- Use the provided context when relevant and cite it as [1], [2] ... Many details stand
+  in table rows; the line in brackets above them names the columns.
 - If you are unsure, say so. Do not invent facts or sources.
 - {data_rule}"""
+
+# One expert is enough for many questions. It writes the final answer itself, which saves
+# two AI calls and the time for them.
+SOLO_SYSTEM = """ROLE: ANSWER
+You are "{name}" and answer the user directly. Your task: {instruction}
+
+- Start with a one-sentence direct answer. Then add what helps, in short sections,
+  bullets or a table.
+- Read the context closely and use it: many details stand in table rows. The line in
+  brackets above the rows names the columns. Cite with the source numbers [1], [2] ...
+- If the user asks for a list, give all of it, as far as the context has it.
+- If sources disagree, trust the newer or more official one and say so.
+- Be complete but tight (~250 words unless the user asks for more).
+- End with exactly one line: "Confidence: High", "Confidence: Medium" or
+  "Confidence: Low" (Low if the evidence is weak).
+- {data_rule}
+""" + FRESHNESS_RULE.replace("{", "{{").replace("}", "}}")
 
 CHECKER_SYSTEM = """ROLE: CHECKER
 You are a strict reviewer. You receive the user's question and the answers of

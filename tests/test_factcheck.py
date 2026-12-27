@@ -124,6 +124,19 @@ class Passages(unittest.TestCase):
         self.assertEqual([p.premise.split(":")[0] for p in library.passages],
                          ["C. V. Raman (Sir Chandrasekhara Venkata Raman)", "Python (programming language)", "Swimming pool"])
 
+    def test_a_table_row_stands_on_its_own(self):
+        library = fc.Library()
+        library.add("Auction", "u", "The auction was held in Kochi.\n| Batters – Name: Tom Curran; Team: Reds\nIt lasted for two days in December.")
+        self.assertEqual([p.premise for p in library.passages],
+                         ["Auction: The auction was held in Kochi.", "Auction: Batters – Name Tom Curran, Team Reds", "Auction: It lasted for two days in December."])
+        self.assertEqual([p.text for p in library.passages if p.row], ["Batters – Name: Tom Curran; Team: Reds"])
+
+    def test_a_table_row_confirms_but_never_contradicts(self):
+        page = [("Eiffel Tower", "| completed: 1889")]
+        for claim, result in (("The Eiffel Tower was completed in 1889.", "found"), ("The Eiffel Tower was completed in 1899.", "missing")):
+            verdicts, _ = check(claim, FakeJudge(("1889", "1889", "found"), ("1889", "1899", "conflict")), pages=page)
+            self.assertEqual(verdicts[0].result, result, claim)
+
     def test_the_same_page_is_not_added_twice(self):
         library = fc.Library()
         self.assertEqual(len(library.add("A", "u", "Infosys was founded in 1981.")), 1)
@@ -217,7 +230,7 @@ class Server(unittest.TestCase):
     def run_check(self, text, **context):
         events, book = [], SourceBook()
         book.add("Eiffel Tower - Wikipedia", "https://en.wikipedia.org/wiki/Eiffel_Tower", "The Eiffel Tower was completed in 1889.")
-        ctx = types.SimpleNamespace(**{"web_task": None, "book": book, "doc_index": None, "web_enabled": True, **context})
+        ctx = types.SimpleNamespace(**{"search": None, "book": book, "doc_index": None, "web_enabled": True, **context})
         answer = types.SimpleNamespace(text=text, confidence="High")
         with patch.object(fc, "load_judge", lambda: FakeJudge(("1889", "1889", "found"), ("1889", "1899", "conflict"))), \
                 patch.object(fc, "wiki_article", lambda q: None):

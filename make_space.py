@@ -11,7 +11,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "dist" / "deploy"
-FILES = ["server.py", "llm.py", "rag.py", "tools.py", "factcheck.py", "requirements.txt", "Dockerfile",
+FILES = ["server.py", "llm.py", "rag.py", "tools.py", "pages.py", "factcheck.py", "requirements.txt", "Dockerfile",
          ".dockerignore", "render.yaml"]
 FOLDERS = ["agents", "web", "models"]
 FORBIDDEN = {".env", "secrets.toml"}   # safety net
@@ -29,9 +29,9 @@ short_description: AI experts answer, a small model checks the facts
 
 # Nexus
 
-Ask a question. A planner picks two or three AI experts, they work at the same
-time, a checker reads their notes, and a small language model compares the facts
-in the answer with web pages. To keep it on your phone: Safari > Share > Add to
+Ask a question. A planner picks one to three AI experts, who work at the same
+time and read web pages. A checker reads the notes of a team, and a small language
+model compares the facts in the answer with web pages. To keep it on your phone: Safari > Share > Add to
 Home Screen, or Chrome > Install app.
 
 Settings are environment variables / secrets on the host (never in the code):

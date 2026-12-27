@@ -23,7 +23,7 @@ class Updates(unittest.TestCase):
         self.client = TestClient(server.app)          # not started: no AI and no model needed
 
     def test_browsers_must_ask_for_a_newer_version(self):
-        for path in ("/", "/index.html", "/app.js?v=3", "/styles.css?v=3", "/sw.js", "/manifest.webmanifest"):
+        for path in ("/", "/index.html", "/app.js?v=4", "/styles.css?v=3", "/sw.js", "/manifest.webmanifest"):
             reply = self.client.get(path)
             self.assertEqual((reply.status_code, reply.headers["cache-control"]), (200, "no-cache"), path)
             again = self.client.get(path, headers={"If-None-Match": reply.headers["etag"]})
