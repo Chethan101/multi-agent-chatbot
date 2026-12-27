@@ -7,7 +7,8 @@ also works in a plain chat without any uploaded file:
 
 1. The answer is split into single facts. Long sentences often hold three or
    four of them, and a page may confirm one and contradict another. One short
-   AI call does this. Advice, greetings and code need no check and no call.
+   AI call does this. Advice, greetings and code need no check and no call,
+   and neither does today's date: it comes from the visitor's own clock.
 2. The passages come from the pages the experts already read, the user's own
    documents, and Wikipedia articles opened for these facts.
 3. A small language model (natural language inference) reads a passage and a
@@ -39,6 +40,7 @@ import threading
 import time
 from collections import Counter
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from pathlib import Path
 
@@ -145,14 +147,54 @@ LABEL = re.compile(r"^([A-Z][\w ()/&-]{1,40}):\s+(?=\S)")
 POINTS_BACK = re.compile(r"^(?:it|he|she|they|this|these|that|those|its|his|her|their|both|the\s+[a-z]+)\b", re.IGNORECASE)
 
 
+# Today's date, the time and "4 days left" come from the visitor's clock. No web page can confirm them.
+MONTHS = "january february march april may june july august september october november december".split()
+CLOCK_WORDS = set("""a according am an and approximately are around as at be calendar clock current currently date day exactly
+for gmt here hour i in india india's indian is ist it it's its local m month nd now o'clock of on p pm rd right so st standard
+th that the this time timezone to today today's tomorrow tomorrow's utc was we week weekday will year yesterday yesterday's
+your zone morning afternoon evening night monday tuesday wednesday thursday friday saturday sunday""".split()) | set(MONTHS)
+CLOCK = re.compile(r"\b(?:today|tomorrow|yesterday|now|current(?:ly)?|it is|it's|this is|we are|utc[+-]\d{4})\b", re.IGNORECASE)
+AN_EVENT = re.compile(r"\b(?:is|was|be|it's) (?:on|at|in)\b", re.IGNORECASE)             # "It is on 26 January."
+TIME_NOW = re.compile(r"\b(?:it is|it's|(?:the|current|local) time (?:in (?:[\w.]+ ){1,3}|here |right now |now )?is) "
+                      r"(?:(?:currently|now|right now|about|around|approximately|exactly|almost|nearly|just) )*"
+                      r"\d{1,2}(?::\d\d(?!:)| ?[ap]\.?m\b)", re.IGNORECASE)
+COUNTDOWN = re.compile(r"\b\d+ (?:more )?(?:days?|weeks?|months?|hours?) (?:left|remain|away|to go|(?:from|between) (?:now|today))"
+                       r"|\bthere (?:are|is) (?:\w+ ){0,2}\d+ (?:more )?\w+ (?:until|till)\b", re.IGNORECASE)
+AS_OF = re.compile(r",?\s*\bas of (?:today|now|[\w ,-]{0,25}?\d{4})\b,?\s*", re.IGNORECASE)
+
+
+def names_today(text: str) -> bool:
+    """Is the date in this text today's? "December 2026" counts as well."""
+    words, now = flat(text).split(), datetime.now(timezone.utc)
+    days = [now + timedelta(days=d) for d in (-1, 0, 1)]              # where the user is, it may be tomorrow already
+    return any(str(d.year) in words and numbers(text) <= {str(d.day), str(d.year)}
+               and {w for w in words if w in MONTHS} <= {MONTHS[d.month - 1]} for d in days)
+
+
+def from_clock(sentence: str) -> bool:
+    """Does this sentence say nothing but what the visitor's clock says?"""
+    sentence = sentence.replace("’", "'")
+    if TIME_NOW.search(sentence) or COUNTDOWN.search(sentence):
+        return True
+    words = re.findall(r"[^\W\d_]+(?:'[^\W\d_]+)?", sentence.lower())
+    return (all(w in CLOCK_WORDS for w in words) and not AN_EVENT.search(sentence)
+            and bool(CLOCK.search(sentence) or names_today(sentence)))
+
+
+def without_today(fact: str) -> str:
+    """"As of December 2026, she is the president." The pages are read today as well, and do not say this."""
+    short = AS_OF.sub(lambda m: " " if names_today(m.group()) or not numbers(m.group()) else m.group(), fact)
+    return re.sub(r"\s+(?=[.,;])", "", " ".join(short.split()))
+
+
 def sentences_in(answer: str) -> list[str]:
-    """All sentences of an answer, without code, tables, headings and quotes."""
+    """All sentences of an answer, without code, tables, headings, quotes and today's date."""
     found = []
     for line in re.sub(r"```.*?(?:```|$)", "", answer, flags=re.DOTALL).splitlines():
         line = line.strip()
         if line and not line.startswith(("#", "|", ">")) and not re.match(r"^\W*confidence\b", line, re.IGNORECASE):
             found += split_sentences(re.sub(r"^(?:[-*+•]|\d+[.)])\s+", "", line))
-    return found
+    return [s for s in found if not from_clock(plain(s))]
 
 
 def find_statements(answer: str, limit: int = MAX_STATEMENTS) -> list[Statement]:
@@ -188,8 +230,8 @@ async def split_facts(client, answer: str) -> list[Statement] | None:
         for item in parse_json(reply)["facts"][:MAX_FACTS]:
             raw, fact = sentences[int(item["n"]) - 1], plain(str(item["fact"]))
             # a number that is not in the answer was made up or "corrected" while splitting
-            if numbers(fact) <= numbers(answer) and len(fact.split()) >= 3:
-                facts.append(Statement(raw=raw, text=fact, claim=fact, names=names_in(fact)))
+            if numbers(fact) <= numbers(answer) and len(fact.split()) >= 3 and not from_clock(fact):
+                facts.append(Statement(raw=raw, text=fact, claim=without_today(fact), names=names_in(fact)))
     except (ValueError, KeyError, TypeError, IndexError):
         return None
     return facts
@@ -412,7 +454,7 @@ async def second_opinion(client, verdicts: list[Verdict], library: Library) -> N
         source = dict(enumerate(sources, start=1)).get(opinions.get(n, {}).get("source"))
         if decision == "wrong":
             v.passage = source or v.passage
-        elif decision == "stated" and source and numbers(v.statement.text) <= numbers(source.premise):
+        elif decision == "stated" and source and numbers(v.statement.claim) <= numbers(source.premise):
             v.result, v.passage = "found", source      # the evidence that will be shown
         else:
             v.result, v.passage = "missing", None

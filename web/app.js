@@ -310,7 +310,7 @@ class AnswerView {
   }
 
   factsNote(facts) {
-    if (!facts.items.length) return "Nothing to compare: this answer is advice, not facts.";
+    if (!facts.items.length) return "Nothing to compare: this answer has no facts to look up.";
     return `Compared ${count(facts.items.length, "statement")} with ${count(facts.passages, "passage")} from ${count(facts.pages, "page")}.`;
   }
 

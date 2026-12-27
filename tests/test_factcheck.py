@@ -10,6 +10,7 @@ import sys
 import types
 import unittest
 import urllib.error
+from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
 
@@ -72,6 +73,20 @@ class Statements(unittest.TestCase):
     def test_names_numbers_and_definitions_are_kept(self):
         for text in ("Canberra is the capital of Australia.", "The bridge opened in 1932.",
                      "Photosynthesis is the process by which plants store energy.", "The tower is painted every seven years."):
+            self.assertEqual(len(self.claims(text)), 1, text)
+
+    def test_the_clock_is_not_looked_up(self):
+        today = datetime.now(timezone.utc)
+        for text in (f"Today is {today:%A, %B %d, %Y}.", f"**Date:** {today:%B %d, %Y}", "Tomorrow will be Monday, December 28, 2026.",
+                     "It is currently Sunday, 27 December 2026, at 3:50 PM (UTC+0530).", "This is the year 2026.",
+                     "It’s 5:20 AM in New York City.", "The current time in London is 10:20 AM on Sunday.",
+                     "There are 4 days left until New Year's Day (January 1, 2027)."):
+            self.assertEqual(self.claims(text), [], text)
+
+    def test_other_dates_and_times_are_still_checked(self):
+        for text in ("The date is 15 August 1947.", "**Date of the battle:** 23 June 1757", "It is on Sunday, 27 December 2026.",
+                     "The museum is open until 9:30 PM.", "Mercury takes 88 days to orbit the Sun.",
+                     "Today is Republic Day, which marks the constitution of 1950."):
             self.assertEqual(len(self.claims(text)), 1, text)
 
     def test_it_gets_its_topic_back(self):
@@ -223,6 +238,27 @@ class Server(unittest.TestCase):
 
     def test_small_talk_is_not_checked(self):
         self.assertEqual(self.run_check("Hello! What would you like to know?"), [])
+
+    def test_a_date_question_is_not_checked(self):
+        self.assertEqual(self.run_check("Today is Sunday, December 27, 2026."), [])
+
+
+class Today(unittest.TestCase):
+    """Facts that mix today's date with something that can be looked up."""
+
+    def test_the_date_is_left_out_of_a_mixed_answer(self):
+        now = datetime.now(timezone.utc)
+        answer = f"Today is {now:%d %B %Y}, and as of {now:%B %Y}, Droupadi Murmu is the President of India."
+        client = FakeClient()
+        client.reply = json.dumps({"facts": [{"n": 1, "fact": f"Today is {now:%d %B %Y}."},
+                                             {"n": 1, "fact": f"As of {now:%B %Y}, Droupadi Murmu is the President of India."}]})
+        facts = asyncio.run(fc.split_facts(client, answer))
+        self.assertEqual([f.claim for f in facts], ["Droupadi Murmu is the President of India."])
+        self.assertIn(f"{now:%B %Y}", facts[0].text)          # the user sees the fact as it was written
+
+    def test_an_older_date_stays(self):
+        self.assertEqual(fc.without_today("As of 2019, the city had 8 million people."), "As of 2019, the city had 8 million people.")
+        self.assertEqual(fc.without_today("The tower, as of today, is 330 metres tall."), "The tower is 330 metres tall.")
 
 
 class Splitting(unittest.TestCase):
