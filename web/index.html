@@ -3,131 +3,136 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
-  <meta name="theme-color" content="#07080F">
-  <meta name="description" content="Nexus - a multi-agent AI assistant: a planner, parallel experts, a checker and an answer agent working together.">
+  <meta name="theme-color" content="#ffc72c" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#242528" media="(prefers-color-scheme: dark)">
+  <meta name="description" content="Ask Nexus a question. Bigger questions go to two or three AI experts at the same time, and the facts in the answer are compared with web pages.">
   <!-- installable app (PWA) -->
   <link rel="manifest" href="/manifest.webmanifest">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="apple-mobile-web-app-title" content="Nexus">
   <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png">
-  <link rel="icon" type="image/png" href="/icons/favicon-64.png">
+  <link rel="icon" type="image/svg+xml" href="/icons/mark.svg">
+  <link rel="alternate icon" type="image/png" href="/icons/favicon-64.png">
   <title>Nexus</title>
+  <link rel="preload" href="/fonts/overpass-latin.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="stylesheet" href="/styles.css">
 </head>
 <body>
-  <div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
-  <div class="gridlines" aria-hidden="true"></div>
-
   <div class="app">
-    <!-- ============ sidebar ============ -->
-    <aside class="sidebar" id="sidebar" aria-label="Chats">
-      <div class="brand">
-        <img src="/icons/icon-192.png" alt="">
-        <div><b>Nexus</b><span>Multi-Agent Intelligence</span></div>
-      </div>
-      <button class="new-chat" id="newChat" type="button">
-        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
-        New chat <kbd>Ctrl K</kbd>
+    <!-- ============ chats ============ -->
+    <aside class="side" id="sidebar" aria-label="Chats">
+      <div class="brand"><img src="/icons/mark.svg" alt="" width="30" height="30">Nexus</div>
+      <button class="side-btn" id="newChat" type="button">
+        <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>New chat <kbd>Ctrl K</kbd>
       </button>
-      <div class="side-label">Recent</div>
-      <nav class="history" id="history"></nav>
+      <nav class="history" id="history" aria-label="Your chats"></nav>
       <div class="side-foot">
         <button class="side-btn" id="installBtn" type="button" hidden>
-          <svg viewBox="0 0 24 24"><path d="M12 3v12m0 0l-4-4m4 4l4-4M5 21h14"/></svg> Install app
+          <svg viewBox="0 0 24 24"><path d="M12 4v11m0 0l-4-4m4 4l4-4M5 20h14"/></svg>Install the app
         </button>
         <button class="side-btn desktop-only" id="phoneBtn" type="button">
-          <svg viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.5"/><path d="M11 18h2"/></svg> Open on your phone
+          <svg viewBox="0 0 24 24"><rect x="7" y="3" width="10" height="18" rx="2"/><path d="M11 18h2"/></svg>Open on your phone
         </button>
-        <div class="engine"><span class="dot" id="engineDot"></span><span id="engineText">Connecting…</span></div>
+        <p class="status" id="status" role="status" hidden></p>
       </div>
     </aside>
     <div class="scrim" id="scrim"></div>
 
-    <!-- ============ main ============ -->
-    <main class="main">
-      <header class="topbar">
+    <!-- ============ conversation ============ -->
+    <main class="main home" id="main">
+      <header class="top">
         <button class="icon-btn mobile-only" id="menuBtn" type="button" aria-label="Open chats">
-          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h10"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg>
         </button>
         <div class="top-title" id="chatTitle">Nexus</div>
-        <div class="pill" id="topPill"><span class="pulse"></span><span id="topPillText">4 agents online</span></div>
         <button class="icon-btn mobile-only" id="newChatTop" type="button" aria-label="New chat">
-          <svg viewBox="0 0 24 24"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 013 3L7 19l-4 1 1-4z"/></svg>
+          <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
         </button>
       </header>
 
       <section class="scroller" id="scroller">
-        <!-- empty state -->
-        <div class="welcome" id="welcome">
-          <div class="orb"><img src="/icons/icon-192.png" alt=""></div>
-          <p class="hello" id="hello">Good day</p>
-          <h1>What should we figure out today?</h1>
-          <p class="sub">One question, a whole team of AI agents: planned, researched in parallel, fact-checked and merged into one answer - live.</p>
+        <!-- first screen: how a question travels -->
+        <div class="welcome col" id="welcome">
+          <h1>What do you want to know?</h1>
+          <p class="lead">Simple questions get a quick reply. Bigger ones go to two or three AI experts at the same time. The facts in the answer are then compared with web pages.</p>
 
-          <div class="flowrow">
-            <div class="fnode"><span class="fi">🧭</span><div><b>Planner</b><small>reads &amp; routes</small></div></div>
-            <span class="farrow"></span>
-            <div class="fnode"><span class="fi">🧑‍🔬</span><div><b>Experts</b><small>parallel research</small></div></div>
-            <span class="farrow"></span>
-            <div class="fnode"><span class="fi">🛡️</span><div><b>Checker</b><small>verifies claims</small></div></div>
-            <span class="farrow"></span>
-            <div class="fnode"><span class="fi">✨</span><div><b>Answer</b><small>sources + confidence</small></div></div>
-          </div>
+          <figure class="map">
+            <svg viewBox="0 0 688 136" aria-hidden="true">
+              <g class="rails">
+                <path class="t0" d="M96 68L136 28Q142 22 150 22H244Q252 22 258 28L298 68"/>
+                <path class="t2" d="M96 68L136 108Q142 114 150 114H244Q252 114 258 108L298 68"/>
+                <path class="t1" d="M96 68H298"/>
+                <path class="line" d="M12 68H98M296 68H540"/>
+              </g>
+              <g class="stations">
+                <circle class="line" cx="12" cy="68" r="9"/>
+                <circle class="t0" cx="188" cy="22" r="9"/><circle class="t1" cx="188" cy="68" r="9"/><circle class="t2" cx="188" cy="114" r="9"/>
+                <circle class="line" cx="364" cy="68" r="9"/>
+                <circle class="line here" cx="540" cy="68" r="9"/>
+              </g>
+            </svg>
+            <figcaption>
+              <span><b>Planner</b> picks who should answer</span>
+              <span><b>Experts</b> work side by side</span>
+              <span><b>Checker</b> looks for mistakes</span>
+              <span><b>Fact check</b> compares the answer with web pages</span>
+            </figcaption>
+          </figure>
 
-          <div class="suggest" id="suggest"></div>
-          <div class="specs">
-            <span>parallel agents</span><span>live web search</span><span>self-verification</span><span>document RAG</span><span>streaming</span>
-          </div>
+          <h2>Some questions to try</h2>
+          <ul class="try" id="suggest"></ul>
         </div>
-        <div class="thread" id="thread"></div>
+        <div class="thread col" id="thread"></div>
       </section>
 
-      <footer class="composer-wrap">
+      <footer class="composer-wrap col">
         <div class="attachments" id="attachments"></div>
         <form class="composer" id="composer" autocomplete="off">
-          <textarea id="input" rows="1" placeholder="Ask Nexus anything…" aria-label="Message"></textarea>
+          <textarea id="input" rows="1" placeholder="Ask a question" aria-label="Your question"></textarea>
           <div class="composer-row">
-            <button class="icon-btn attach" id="attachBtn" type="button" title="Attach PDF or TXT" aria-label="Attach files">
-              <svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>
+            <button class="attach" id="attachBtn" type="button" title="PDF or TXT, up to 10 MB">
+              <svg viewBox="0 0 24 24"><path d="M19.5 11.5l-7.8 7.8a5 5 0 01-7-7l8.4-8.5a3.4 3.4 0 014.8 4.8l-8.3 8.3a1.7 1.7 0 01-2.4-2.4l7.3-7.3"/></svg>Attach
             </button>
             <input type="file" id="fileInput" accept=".pdf,.txt,application/pdf,text/plain" multiple hidden>
-            <div class="chips" id="chips">
-              <button type="button" class="chip" data-opt="deep" title="Checker reviews first, flagged experts revise, then answer">🧠 Deep check</button>
-              <button type="button" class="chip" data-opt="view" title="Show how the agents work, live">🧬 Agent view</button>
-            </div>
-            <button class="send" id="sendBtn" type="submit" aria-label="Send" disabled>
-              <svg class="i-send" viewBox="0 0 24 24"><path d="M12 19V5M5 12l7-7 7 7"/></svg>
-              <svg class="i-stop" viewBox="0 0 24 24"><rect x="7" y="7" width="10" height="10" rx="2"/></svg>
-            </button>
+            <label class="opt" title="Experts fix the mistakes the checker finds before the answer is written. Takes longer.">
+              <input type="checkbox" id="deepOpt">Deep check
+            </label>
+            <button class="send" id="sendBtn" type="submit" disabled>Ask</button>
           </div>
         </form>
-        <div class="disclaimer">Nexus can make mistakes. Check important info.</div>
+        <p class="disclaimer">Nexus can be wrong. Check anything important.</p>
       </footer>
     </main>
   </div>
 
   <!-- open on phone -->
-  <dialog id="phoneDialog" class="dlg">
-    <h3>Open Nexus on your phone</h3>
-    <p id="phoneHint">Connect your phone to the same Wi-Fi, then scan:</p>
-    <img id="qrImg" alt="QR code" width="220" height="220">
+  <dialog id="phoneDialog" class="dlg" aria-labelledby="phoneTitle">
+    <h2 id="phoneTitle">Open Nexus on your phone</h2>
+    <p id="phoneHint">Connect your phone to the same Wi-Fi, then scan this code.</p>
+    <img id="qrImg" alt="QR code with the address below" width="200" height="200">
     <code id="lanUrl"></code>
-    <ol>
-      <li><b>iPhone</b>: Safari → Share → <i>Add to Home Screen</i></li>
-      <li><b>Android</b>: Chrome → ⋮ → <i>Add to Home screen</i></li>
-    </ol>
+    <p>To keep it on your home screen:</p>
+    <ul>
+      <li><b>iPhone:</b> open it in Safari, tap Share, then Add to Home Screen.</li>
+      <li><b>Android:</b> open it in Chrome, tap the three dots, then Add to Home screen.</li>
+    </ul>
     <form method="dialog"><button class="btn">Done</button></form>
   </dialog>
 
   <!-- optional password -->
-  <dialog id="lockDialog" class="dlg">
-    <h3>🔒 Private demo</h3>
-    <p>Enter the password to continue.</p>
-    <p class="lock-note">Access is limited to prevent misuse of the AI service. Don't have a password?
-      <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=chethanv765@gmail.com&amp;su=Nexus%20demo%20access" target="_blank" rel="noopener">Email Chethan</a> to request one.</p>
-    <form id="lockForm"><input id="lockInput" type="password" placeholder="Password" autocomplete="current-password"><button class="btn" type="submit">Unlock</button></form>
+  <dialog id="lockDialog" class="dlg lock" aria-labelledby="lockTitle">
+    <div class="sign"><img src="/icons/mark.svg" alt="" width="44" height="44">Nexus</div>
+    <h2 id="lockTitle">This demo is private</h2>
+    <p>It runs on a small free AI allowance, so you need a password to use it.</p>
+    <form id="lockForm">
+      <label for="lockInput">Password</label>
+      <input id="lockInput" type="password" autocomplete="current-password" aria-describedby="lockError">
+      <p class="error" id="lockError" role="alert" hidden></p>
+      <button class="btn" type="submit">Open Nexus</button>
+    </form>
+    <p class="lock-note">Don't have a password?
+      <a href="https://mail.google.com/mail/?view=cm&amp;fs=1&amp;to=chethanv765@gmail.com&amp;su=Nexus%20demo%20access" target="_blank" rel="noopener">Email Chethan</a> and ask for one.</p>
   </dialog>
 
   <div class="toast" id="toast" role="status"></div>

@@ -1,8 +1,9 @@
 /* Service worker: caches the app shell so the installed app opens instantly.
    API calls (/api/...) always go to the network. Only active over https or
    localhost (browsers require a secure context for service workers). */
-const CACHE = "nexus-v1";
+const CACHE = "nexus-v2";
 const SHELL = ["/", "/index.html", "/styles.css", "/app.js", "/manifest.webmanifest",
+  "/fonts/overpass-latin.woff2", "/fonts/overpass-latin-ext.woff2", "/icons/mark.svg",
   "/icons/icon-192.png", "/icons/icon-512.png", "/icons/apple-touch-icon.png", "/icons/favicon-64.png"];
 
 self.addEventListener("install", (e) => {

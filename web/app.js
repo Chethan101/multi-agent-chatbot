@@ -1,9 +1,9 @@
 /* =====================================================================
-   Nexus frontend - plain JavaScript, no build step.
-   - Streams agent events from /api/chat (Server-Sent Events over fetch)
-   - Live pipeline: Planner -> Experts (parallel) -> Checker -> Answer
-   - Safe markdown renderer (escapes HTML first), citations, sources
-   - Chats saved in this browser (localStorage); installable as an app
+   Nexus frontend: plain JavaScript, no build step.
+   - reads the agents' events from /api/chat (Server-Sent Events over fetch)
+   - shows the answer, who worked on it, and what the fact check found
+   - safe markdown (HTML is escaped first), numbered citations, sources
+   - chats are saved in this browser (localStorage); installable as an app
    ===================================================================== */
 "use strict";
 
@@ -14,36 +14,30 @@ const store = {
   get(key, fallback) { try { const v = localStorage.getItem(key); return v == null ? fallback : JSON.parse(v); } catch { return fallback; } },
   set(key, value) { try { localStorage.setItem(key, JSON.stringify(value)); } catch { /* private mode / full */ } },
 };
-const fmtTime = (ms) => (ms < 1000 ? `${ms}ms` : `${(ms / 1000).toFixed(1)}s`);
+const secs = (ms) => `${(ms / 1000).toFixed(1)} s`;
+const count = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
+const names = (list) => (list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`);
+const isUrl = (s) => /^https?:\/\//.test(s || "");
 const touch = matchMedia("(pointer: coarse)").matches;
 
 const ICON = {
-  planner: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>',
-  experts: '<svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3.5 19a5.5 5.5 0 0111 0"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.2A4.6 4.6 0 0121 18.5"/></svg>',
-  checker: '<svg viewBox="0 0 24 24"><path d="M12 3l7 3v5c0 4.4-3 8.3-7 9.5C8 19.3 5 15.4 5 11V6z"/><path d="M9 11.5l2 2 4-4"/></svg>',
-  answer: '<svg viewBox="0 0 24 24"><path d="M12 3l1.9 5.1L19 10l-5.1 1.9L12 17l-1.9-5.1L5 10l5.1-1.9z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>',
-  check: '<svg viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',
-  chev: '<svg class="chev" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg>',
-  copy: '<svg viewBox="0 0 24 24"><rect x="9" y="9" width="11" height="11" rx="2.5"/><path d="M5 15V6a2 2 0 012-2h9"/></svg>',
   file: '<svg viewBox="0 0 24 24"><path d="M14 3H7a2 2 0 00-2 2v14a2 2 0 002 2h10a2 2 0 002-2V8z"/><path d="M14 3v5h5"/></svg>',
   x: '<svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg>',
   trash: '<svg viewBox="0 0 24 24"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/></svg>',
-  retry: '<svg viewBox="0 0 24 24"><path d="M20 11a8 8 0 10-2.3 5.7M20 4v7h-7"/></svg>',
 };
 
 const SUGGESTIONS = [
-  ["💰", "Finance", "Compare renting vs buying a home: what should a first-time buyer consider?"],
-  ["🎮", "Live web", "Who was the first streamer to finish GTA 6?"],
-  ["📚", "Learning", "Plan a 4-week study schedule to learn Python for data analysis."],
-  ["🚀", "Tech", "Should a startup choose PostgreSQL or MongoDB? Compare the trade-offs."],
+  "Should a first-time buyer rent or buy a home?",
+  "PostgreSQL or MongoDB for a new startup?",
+  "Plan four weeks of Python for data analysis",
+  "Who won the last IPL final?",
 ];
 
 /* ------------------------------------------------------------------ state */
 const state = {
   chats: store.get("nexus.chats", []),
   chat: null,
-  // the agent team and web search are always on; users only choose these two
-  opts: Object.assign({ deep: false, view: false }, store.get("nexus.opts", {}), { web: true, team: true }),
+  opts: Object.assign({ deep: false, view: false }, store.get("nexus.opts", {})),   // view: show the work while it happens
   busy: false,
   controller: null,
   pending: [],                       // attachments: {name, status: uploading|ok|err}
@@ -52,17 +46,17 @@ const state = {
 };
 
 const els = {
-  thread: $("#thread"), welcome: $("#welcome"), scroller: $("#scroller"), input: $("#input"),
-  send: $("#sendBtn"), composer: $("#composer"), chips: $("#chips"), history: $("#history"),
-  title: $("#chatTitle"), sidebar: $("#sidebar"), scrim: $("#scrim"), attachments: $("#attachments"),
-  fileInput: $("#fileInput"), toast: $("#toast"),
+  main: $("#main"), thread: $("#thread"), welcome: $("#welcome"), scroller: $("#scroller"), input: $("#input"),
+  send: $("#sendBtn"), composer: $("#composer"), history: $("#history"), title: $("#chatTitle"),
+  sidebar: $("#sidebar"), scrim: $("#scrim"), attachments: $("#attachments"), fileInput: $("#fileInput"),
+  toast: $("#toast"), status: $("#status"), deep: $("#deepOpt"),
 };
 
 function toast(msg) {
   els.toast.textContent = msg;
   els.toast.classList.add("show");
   clearTimeout(toast.t);
-  toast.t = setTimeout(() => els.toast.classList.remove("show"), 2400);
+  toast.t = setTimeout(() => els.toast.classList.remove("show"), 2600);
 }
 
 /* ===================================================== markdown (safe) == */
@@ -74,15 +68,15 @@ function inline(text, sources) {
     .replace(/(^|[^*\w])\*(?!\s)([^*]+?)\*(?!\*)/g, "$1<em>$2</em>")
     .replace(/(^|[^\w])_(?!\s)([^_]+?)_(?!\w)/g, "$1<em>$2</em>")
     .replace(/\[([^\]]+)\]\((https?:\/\/[^\s)]+)\)/g, '<a href="$2" target="_blank" rel="noopener noreferrer">$1</a>')
-    .replace(/\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g, (_, nums) => nums.split(/\s*,\s*/).map((n) => cite(n, sources)).join(""))
+    .replace(/\s*\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g, (_, nums) => nums.split(/\s*,\s*/).map((n) => cite(n, sources)).join(""))
     .replace(/(^|[\s(])(https?:\/\/[^\s<)]+)/g, '$1<a href="$2" target="_blank" rel="noopener noreferrer">$2</a>');
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[+i]}</code>`);
 }
 
 function cite(n, sources) {
   const src = sources && sources[+n - 1];
-  if (src && /^https?:\/\//.test(src.location)) {
-    return `<a class="cite" href="${esc(src.location)}" target="_blank" rel="noopener noreferrer" title="${esc(src.title)}">${n}</a>`;
+  if (src && isUrl(src.location)) {
+    return `<a class="cite" href="${esc(src.location)}" target="_blank" rel="noopener noreferrer" title="${esc(src.title)}" aria-label="Source ${n}">${n}</a>`;
   }
   return `<span class="cite" title="${src ? esc(src.title) : "source"}">${n}</span>`;
 }
@@ -123,11 +117,11 @@ function md(src, sources) {
       i++;
       while (i < lines.length && !/^\s*```/.test(lines[i])) buf.push(lines[i++]);
       i++;
-      html += `<pre><div class="code-head"><span>${esc(lang || "code")}</span><button type="button" data-copy>Copy</button></div><code>${esc(buf.join("\n"))}</code></pre>`;
+      html += `<pre><div class="code-head"><span>${esc(lang || "code")}</span><button type="button" data-copy>Copy</button></div><code tabindex="0">${esc(buf.join("\n"))}</code></pre>`;
     } else if (/^\s*$/.test(line)) {
       i++;
     } else if ((m = line.match(/^(#{1,6})\s+(.*)$/))) {           // heading
-      const level = Math.min(m[1].length + 1, 5);
+      const level = Math.min(m[1].length + 2, 5);                  // the question itself is the h2
       html += `<h${level}>${inline(m[2].replace(/#+\s*$/, ""), sources)}</h${level}>`;
       i++;
     } else if (/^\s*(---|\*\*\*|___)\s*$/.test(line)) {
@@ -145,7 +139,7 @@ function md(src, sources) {
       while (i < lines.length && /^\s*\|/.test(lines[i])) {
         body += "<tr>" + row(lines[i++]).map((c) => `<td>${inline(c, sources)}</td>`).join("") + "</tr>";
       }
-      html += `<div class="table-wrap"><table><thead><tr>${head.map((c) => `<th>${inline(c, sources)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
+      html += `<div class="table-wrap" tabindex="0"><table><thead><tr>${head.map((c) => `<th>${inline(c, sources)}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div>`;
     } else if (/^\s*([-*+•]|\d+[.)])\s+/.test(line)) {            // list
       const [list, next] = mdList(lines, i, sources);
       html += list;
@@ -172,186 +166,243 @@ async function copyText(text) {
       document.body.append(ta); ta.select(); document.execCommand("copy"); ta.remove();
     }
     toast("Copied");
-  } catch { toast("Couldn't copy"); }
+  } catch { toast("Your browser did not allow copying"); }
 }
 document.addEventListener("click", (e) => {
   const btn = e.target.closest("[data-copy]");
   if (btn) copyText(btn.closest("pre").querySelector("code").textContent);
 });
 
-/* =========================================================== bot view == */
-const NODES = [["planner", "Planner"], ["experts", "Experts"], ["checker", "Checker"], ["answer", "Answer"]];
+/* ============================================================ sources == */
+// Titles from Google News and Wikipedia end in " - Publisher"; other pages show their address.
+const shorten = (text, max) => (text.length > max ? `${text.slice(0, max).replace(/\s+\S*$/, "")}…` : text);
+function describe(source) {
+  const title = shorten(String(source.title || ""), 110);
+  if (!isUrl(source.location)) return { title, from: "your file" };
+  let host = "";
+  try { host = new URL(source.location).hostname.replace(/^www\./, ""); } catch { /* odd address: show the title only */ }
+  const cut = title.lastIndexOf(" - ");
+  if (cut > 0 && /(^|\.)(news\.google\.com|wikipedia\.org)$/.test(host)) {
+    return { title: title.slice(0, cut), from: title.slice(cut + 3), href: source.location };
+  }
+  return { title, from: host, href: source.location };
+}
 
-class BotView {
+const sourceLink = (source, brackets) => {
+  const s = describe(source);
+  const text = esc(s.title || s.from);
+  return (s.href ? `<a href="${esc(s.href)}" target="_blank" rel="noopener noreferrer">${text}</a>` : text) + (brackets ? ` (${esc(s.from)})` : ` <small>${esc(s.from)}</small>`);
+};
+
+function sourcesHtml(sources, text) {
+  if (!sources.length) return "";
+  const used = new Set([...text.matchAll(/\[(\d{1,2}(?:\s*,\s*\d{1,2})*)\]/g)].flatMap((m) => m[1].split(",").map(Number)));
+  const row = (s, i) => `<li><span>${i + 1}</span><span>${sourceLink(s)}</span></li>`;
+  const pick = (want) => sources.map((s, i) => (used.has(i + 1) === want ? row(s, i) : "")).join("");
+  const cited = pick(true), other = pick(false);
+  const rest = sources.filter((_, i) => !used.has(i + 1)).length;
+  return (cited ? `<h3>Sources</h3><ol>${cited}</ol>` : "")
+    + (other ? `<details class="more"><summary>${count(rest, "page")} read but not used</summary><ol>${other}</ol></details>` : "");
+}
+
+/* ========================================================= fact check == */
+// verdicts from the server: found | missing | conflict
+function factsHtml(facts, open = false) {
+  const items = facts.items || [];
+  if (!items.length) return "";
+  const total = items.length, n = (v) => items.filter((x) => x.verdict === v).length;
+  const found = n("found"), conflict = n("conflict"), missing = n("missing");
+  let result;
+  if (found === total) result = total === 1 ? "it matches a source" : `${total === 2 ? "both" : `all ${total}`} match a source`;
+  else if (missing === total) result = total === 1 ? "not found in the pages read" : "none found in the pages read";
+  else {
+    result = names([conflict && `${conflict} ${conflict === 1 ? "disagrees" : "disagree"} with a source`,
+      found && `${found} ${found === 1 ? "matches" : "match"} a source`, missing && `${missing} ${missing === 1 ? "was" : "were"} not found`].filter(Boolean));
+  }
+  const mark = conflict ? "stop" : missing > found ? "none" : missing ? "slow" : "go";
+  const quote = (x) => sourceLink(x.source, true) + (x.quote.startsWith("News headline (") ? "" : `: “${esc(x.quote)}”`);   // the link is the headline
+  const word = { conflict: "Disagrees", found: "Matches", missing: "Not found" };
+  const order = Object.keys(word);                                 // problems first
+  const rows = [...items].sort((a, b) => order.indexOf(a.verdict) - order.indexOf(b.verdict));
+  const why = (x, i) => (x.verdict !== "missing" ? quote(x)
+    : i === total - 1 ? `The pages Nexus read don't say. ${missing === 1 ? "It" : "These"} may still be right.` : "");
+  return `<details${open ? " open" : ""}><summary><i class="sig ${mark}"></i><span><b>Fact check</b> of ${count(total, "statement")}: ${result}.</span></summary>
+    <ul>${rows.map((x, i) => `<li class="${esc(x.verdict)}"><b>${word[x.verdict] || ""}</b><div><p>${esc(x.text)}</p>${why(x, i) ? `<p class="why">${why(x, i)}</p>` : ""}</div></li>`).join("")}</ul></details>`;
+}
+
+/* ============================================= one answer in the chat == */
+class AnswerView {
   constructor({ live = false, open = false } = {}) {
-    this.live = live;
-    this.data = { run: { planner: null, experts: [], checker: null }, text: "", final: null, error: "" };
-    this.cards = {};
+    this.data = { run: { planner: null, experts: [], checker: null }, text: "", final: null, facts: null, error: "" };
+    this.stage = {};                   // planner | checker | answer | facts -> "active" | "done"
+    this.working = new Set();          // experts typing right now
     this.t0 = performance.now();
-    this.el = document.createElement("div");
-    this.el.className = "msg bot";
+    this.el = document.createElement("article");
+    this.el.className = "a";
     this.el.innerHTML = `
-      <div class="avatar"><img src="/icons/icon-192.png" alt=""></div>
-      <div class="body">
-        <div class="run${live ? " live" : ""}${open ? " open" : ""}">
-          <button class="run-head" type="button"><span class="run-ico"><span class="spin"></span></span><span class="run-label">Connecting to agents</span><span class="run-time"></span>${ICON.chev}</button>
-          <div class="run-detail"><div class="run-inner"><div class="panel">
-            <div class="pipeline"><div class="flow"></div>${NODES.map(([k, n]) => `<div class="node" data-node="${k}"><div class="ring">${ICON[k]}</div><b>${n}</b><span class="nt"></span></div>`).join("")}</div>
-            <pre class="plan-raw" hidden></pre>
-            <div class="experts"></div>
-            <div class="check" hidden></div>
-            <div class="metrics" hidden></div>
-          </div></div></div>
-        </div>
-        <div class="busy-box" hidden>⏳ The AI service is busy right now - this is a sample reply. Try again in a minute.</div>
-        <div class="md answer"></div>
-        <div class="notes" hidden></div>
-        <div class="sources"></div>
-        <div class="afoot"></div>
-      </div>`;
+      <div class="work${live ? " live" : ""}">
+        <button class="work-head" type="button" aria-expanded="${open}"><span class="station active"></span><span class="work-text"><span aria-live="polite">Reading your question</span> <span class="work-more" hidden>${open ? "Hide work" : "Show work"}</span></span><span class="work-time"></span></button>
+        <div class="route"${open ? "" : " hidden"}></div>
+      </div>
+      <p class="busy" hidden>The AI service is busy right now, so this is only a sample reply. Please ask again in a minute.</p>
+      <div class="md answer"></div>
+      <div class="flagged" hidden></div>
+      <div class="facts" hidden></div>
+      <section class="sources" hidden></section>
+      <div class="afoot"></div>`;
     const q = (s) => this.el.querySelector(s);
     Object.assign(this, {
-      run: q(".run"), label: q(".run-label"), timeEl: q(".run-time"), ico: q(".run-ico"), pipe: q(".pipeline"),
-      planRaw: q(".plan-raw"), expertsEl: q(".experts"), checkEl: q(".check"), metricsEl: q(".metrics"),
-      answerEl: q(".answer"), notesEl: q(".notes"), sourcesEl: q(".sources"), footEl: q(".afoot"), busyEl: q(".busy-box"),
+      work: q(".work"), head: q(".work-head"), label: q(".work-text > span"), more: q(".work-more"), timeEl: q(".work-time"), route: q(".route"),
+      answerEl: q(".answer"), notesEl: q(".flagged"), factsEl: q(".facts"), sourcesEl: q(".sources"), footEl: q(".afoot"), busyEl: q(".busy"),
     });
-    q(".run-head").addEventListener("click", () => this.run.classList.toggle("open"));
+    this.head.addEventListener("click", () => {
+      const show = this.route.hidden;
+      this.route.hidden = !show;
+      this.head.setAttribute("aria-expanded", String(show));
+      this.more.textContent = show ? "Hide work" : "Show work";
+      if (this.work.classList.contains("live")) { state.opts.view = show; store.set("nexus.opts", state.opts); }
+    });
     if (live) {
-      this.answerEl.classList.add("streaming");
-      this.timer = setInterval(() => { this.timeEl.textContent = fmtTime(Math.round(performance.now() - this.t0)); }, 100);
+      this.timer = setInterval(() => { this.timeEl.textContent = secs(performance.now() - this.t0); }, 100);
+      this.slow = setTimeout(() => this.say("Waking the server up. After a quiet spell this takes up to a minute"), 7000);
     }
   }
 
-  /* ---- small DOM helpers ---- */
-  node(key, cls, t) {
-    const el = this.pipe.querySelector(`[data-node="${key}"]`);
-    el.classList.remove("active", "done", "warn", "skip");
-    if (cls) el.classList.add(cls);
-    if (t != null) el.querySelector(".nt").textContent = fmtTime(t);
-    const order = NODES.map(([k]) => k);
-    let p = 0;
-    order.forEach((k, i) => { const n = this.pipe.querySelector(`[data-node="${k}"]`); if (n.matches(".active,.done,.warn")) p = i; });
-    this.pipe.style.setProperty("--p", p / 3);
-  }
-  setLabel(text) { this.label.textContent = text; }
+  say(text) { this.label.textContent = text; }
 
-  card(spec) {
-    if (this.cards[spec.name]) return this.cards[spec.name];
-    const hue = [...spec.name].reduce((a, c) => a + c.charCodeAt(0), 0) % 360;
-    const initials = spec.name.split(/\s+/).map((w) => w[0]).join("").slice(0, 2).toUpperCase();
-    const el = document.createElement("div");
-    el.className = "xcard active";
-    el.style.setProperty("--h", hue);
-    el.innerHTML = `
-      <div class="xhead"><div class="xav">${esc(initials)}</div><div class="xname">${esc(spec.name)}</div><div class="xstate">working</div></div>
-      <p class="xinstr">${esc(spec.instruction || "")}</p>
-      <div class="tags">${(spec.tools || []).map((t) => `<span class="tag" data-tool="${esc(t)}">${t === "web" ? "🌐 web" : "📄 docs"}</span>`).join("") || '<span class="tag">🧠 own knowledge</span>'}</div>
-      <div class="xtext"></div>`;
-    this.expertsEl.append(el);
-    const record = { name: spec.name, instruction: spec.instruction, tools: spec.tools || [], text: "", t: null, revised: false };
-    this.data.run.experts.push(record);
-    return (this.cards[spec.name] = { el, text: el.querySelector(".xtext"), state: el.querySelector(".xstate"), record });
+  /* ---- "Show work": the junction, drawn from the data ---- */
+  drawRoute() {
+    const { planner, experts, checker } = this.data.run;
+    this.more.hidden = !experts.length;
+    if (!experts.length) { this.route.innerHTML = ""; return; }
+    const { final, facts } = this.data;
+    const n = experts.length || 1;
+    const rails = experts.map((_, i) => `<span class="rail r${i % 3}" style="--track:${i}"></span>`).join("");
+    const curve = (i, down) => { const x = 9 + i * 18; return `<path class="t${i % 3}" d="${down ? `M9 0C9 15 ${x} 9 ${x} 24` : `M${x} 0C${x} 15 9 9 9 24`}"/>`; };
+    const fork = (down) => `<svg class="fork" viewBox="0 0 ${n * 18} 24" style="width:${n * 18}px" aria-hidden="true">${experts.map((_, i) => curve(i, down)).reverse().join("")}</svg>`;
+    const step = (cls, st, title, body, t, inner = '<span class="rail"></span>', style = "") =>
+      `<div class="step ${cls} ${st}"${style}>${inner}<span class="station ${st}"></span><div><b>${esc(title)}</b>${body}</div><time title="Time since the question was asked">${t ? secs(t) : ""}</time></div>`;
+    const note = (text) => `<p class="note">${text}</p>`;
+
+    const rows = [step("first", "done", "Planner", note(planner.fallback ? "The plan could not be read, so one general expert answers." : `Chose ${esc(names(experts.map((x) => x.name)))}.`), planner.t), fork(true)];
+    experts.forEach((x, i) => {
+      const active = this.working.has(x.name);
+      const read = x.read || x.t != null ? { web: "web results", docs: "your files" } : {};
+      const tools = (x.tools || []).map((t) => read[t]).filter(Boolean);
+      rows.push(step(`expert r${i % 3}`, active ? "active" : x.t != null ? "done" : "wait", x.name,
+        note(esc(x.instruction || "") + (tools.length ? ` <span>Read ${names(tools)}.</span>` : "") + (x.revised ? " <span>Rewritten after the checker's notes.</span>" : ""))
+        + `<div class="xtext md" data-x="${i}">${active ? esc(x.text) : md(x.text)}</div>`, x.t, rails, ` style="--track:${i}"`));
+    });
+    rows.push(fork(false));
+    const review = checker
+      ? (checker.approved ? note("Found no mistakes in the experts' notes.") : `<ul class="issues">${checker.issues.map((x) => `<li><b>${esc(x.expert)}:</b> ${esc(x.issue)}</li>`).join("")}</ul>`)
+      : note(this.stage.checker === "active" ? "Reading the experts' notes." : final ? "Was not needed." : "");
+    rows.push(step("", checker ? (checker.approved ? "done" : "warn") : this.stage.checker || "wait", "Checker", review, checker && checker.t));
+    const checking = this.stage.facts === "active" || facts;
+    rows.push(step(checking ? "" : "last", final ? "done" : this.stage.answer || "wait", "Answer", note(final ? "Written from the notes above." : this.stage.answer ? "Writing." : ""), final && final.t));
+    if (checking) {
+      rows.push(step("last", facts ? "done" : "active", "Fact check", note(facts ? this.factsNote(facts) : "Comparing the facts with web pages."), facts && facts.t));
+    }
+    const figures = final ? `<p class="figures">${count(final.calls || 0, "AI call")}${final.tokens ? `, about ${final.tokens.toLocaleString("en-IN")} tokens` : ""}.</p>
+      <details class="plan"><summary>The planner's plan as data</summary><pre>${esc(JSON.stringify({ mode: planner.mode, experts: planner.experts }, null, 2))}</pre></details>` : "";
+    this.route.style.setProperty("--n", n);
+    this.route.innerHTML = rows.join("") + figures;
+  }
+
+  factsNote(facts) {
+    if (!facts.items.length) return "Nothing to compare: this answer is advice, not facts.";
+    return `Compared ${count(facts.items.length, "statement")} with ${count(facts.passages, "passage")} from ${count(facts.pages, "page")}.`;
+  }
+
+  expert(name) { return this.data.run.experts.find((x) => x.name === name); }
+  type(name, text) {                 // tokens arrive often: touch only this expert's text
+    const i = this.data.run.experts.findIndex((x) => x.name === name);
+    if (i < 0) return;
+    this.data.run.experts[i].text += text;
+    const el = this.route.querySelector(`[data-x="${i}"]`);
+    if (el) el.textContent = this.data.run.experts[i].text;
   }
 
   /* ---- live events from the server ---- */
   on(ev) {
+    clearTimeout(this.slow);
     const run = this.data.run;
     switch (ev.type) {
       case "planner_start":
-        this.node("planner", "active");
-        this.setLabel("Planner is reading your question");
-        break;
-      case "planner_token":
-        this.planRaw.hidden = false;
-        this.planRaw.textContent += ev.text;
+        this.say("Reading your question");
         break;
       case "planner_done":
         run.planner = { mode: ev.mode, experts: ev.experts, t: ev.t, fallback: ev.fallback };
-        this.node("planner", "done", ev.t);
-        if (ev.mode === "direct") {
-          this.node("experts", "skip"); this.node("checker", "skip"); this.node("answer", "active");
-          this.setLabel("Planner is answering directly");
-        } else {
-          ev.experts.forEach((x) => this.card(x));
-          this.node("experts", "active");
-          this.setLabel(`${ev.experts.length} expert${ev.experts.length > 1 ? "s" : ""} working in parallel`);
-        }
+        if (ev.mode === "direct") { this.work.classList.add("quick"); this.say("Answering"); break; }
+        this.work.classList.remove("quick");
+        run.experts = ev.experts.map((x) => ({ name: x.name, instruction: x.instruction, tools: x.tools || [], text: "", t: null, revised: false }));
+        run.experts.forEach((x) => this.working.add(x.name));
+        this.say(run.experts.length > 1 ? `${names(run.experts.map((x) => x.name))} are working on it` : `${run.experts[0].name} is working on it`);
+        this.drawRoute();
         break;
       case "expert_tools": {
-        const c = this.cards[ev.name];
-        if (c) c.el.querySelectorAll(".tag[data-tool]").forEach((t) => t.classList.add("hit"));
+        const x = this.expert(ev.name);
+        if (x) { x.read = true; this.drawRoute(); }
         break;
       }
-      case "expert_token": {
-        const c = this.cards[ev.name];
-        if (c) { c.text.textContent += ev.text; c.record.text += ev.text; c.text.scrollTop = c.text.scrollHeight; }
+      case "expert_token":
+      case "revise_token":
+        this.type(ev.name, ev.text);
         break;
-      }
-      case "expert_done": {
-        const c = this.cards[ev.name] || this.card({ name: ev.name });
-        c.record.text = ev.text; c.record.t = ev.t;
-        c.text.innerHTML = md(ev.text);
-        c.el.classList.replace("active", "done") || c.el.classList.add("done");
-        c.state.textContent = `done · ${fmtTime(ev.t)}`;
-        if (run.experts.every((x) => x.t != null)) this.node("experts", "done", ev.t);
+      case "expert_done":
+      case "revise_done": {
+        const x = this.expert(ev.name);
+        if (!x) break;
+        x.text = ev.text; x.t = ev.t;
+        if (ev.type === "revise_done") x.revised = true;
+        this.working.delete(ev.name);
+        this.drawRoute();
         break;
       }
       case "checker_start":
-        this.node("checker", "active");
-        this.setLabel(state.opts.deep ? "Checker is reviewing the experts" : "Writing answer · Checker verifying in parallel");
+        this.stage.checker = "active";
+        this.say("The checker is reading the experts' notes");
+        this.drawRoute();
         break;
       case "checker_done":
         run.checker = { approved: ev.approved, issues: ev.issues, t: ev.t };
-        this.node("checker", ev.approved ? "done" : "warn", ev.t);
-        this.checkEl.hidden = false;
-        this.checkEl.className = `check ${ev.approved ? "ok" : "warn"}`;
-        this.checkEl.innerHTML = ev.approved
-          ? "<b>🛡️ Checker: all expert claims verified</b>No errors, gaps or contradictions found."
-          : `<b>🛡️ Checker found ${ev.issues.length} issue${ev.issues.length > 1 ? "s" : ""}</b><ul>${ev.issues.map((i) => `<li><b style="display:inline">${esc(i.expert)}:</b> ${esc(i.issue)}</li>`).join("")}</ul>`;
+        this.drawRoute();
         break;
       case "revise_start":
-        this.setLabel("Flagged experts are revising");
-        ev.names.forEach((n) => {
-          const c = this.cards[n];
-          if (!c) return;
-          c.el.classList.remove("done"); c.el.classList.add("active");
-          c.state.textContent = "revising"; c.text.textContent = ""; c.record.text = "";
-          c.el.querySelector(".tags").insertAdjacentHTML("beforeend", '<span class="tag rev">✏️ revised</span>');
-        });
+        this.say(`${names(ev.names)} ${ev.names.length > 1 ? "are" : "is"} fixing what the checker found`);
+        ev.names.forEach((name) => { const x = this.expert(name); if (x) { x.text = ""; this.working.add(name); } });
+        this.drawRoute();
         break;
-      case "revise_token": {
-        const c = this.cards[ev.name];
-        if (c) { c.text.textContent += ev.text; c.text.scrollTop = c.text.scrollHeight; }
-        break;
-      }
-      case "revise_done": {
-        const c = this.cards[ev.name];
-        if (c) {
-          c.record.text = ev.text; c.record.revised = true; c.text.innerHTML = md(ev.text);
-          c.el.classList.replace("active", "done"); c.state.textContent = `revised · ${fmtTime(ev.t)}`;
-        }
-        break;
-      }
       case "answer_start":
-        if (!run.planner) { this.node("planner", "skip"); this.node("experts", "skip"); this.node("checker", "skip"); this.setLabel("Single agent answering"); }
-        this.node("answer", "active");
-        if (run.planner && run.planner.mode !== "direct" && !state.opts.deep) break;
+        this.stage.answer = "active";
+        if (!run.planner) this.work.classList.add("quick");
+        this.say(this.stage.checker === "active" && !run.checker ? "Writing the answer while the checker reads the notes" : "Writing the answer");
+        this.drawRoute();
         break;
-      case "answer_reset":  // Planner switched from a direct reply to a team: start over
+      case "answer_reset":  // the Planner switched from a direct reply to a team: start over
         cancelAnimationFrame(this.raf); this.raf = 0;
-        this.data.text = ""; this.shown = 0; this.firstToken = null;
+        this.data.text = ""; this.shown = 0;
         this.answerEl.innerHTML = "";
         break;
       case "answer_token":
-        if (!this.firstToken) {
-          this.firstToken = ev.t;
-          if (run.planner && run.planner.mode === "team") this.setLabel(run.checker ? "Writing the final answer" : "Writing answer · Checker verifying in parallel");
-        }
         this.data.text += ev.text;
         this.paintAnswer();
         break;
       case "final":
         this.finish(ev);
+        break;
+      case "facts_start":
+        this.stage.facts = "active";
+        this.drawFacts();
+        this.drawRoute();
+        break;
+      case "facts_done":
+        this.data.facts = { items: ev.items, passages: ev.passages, pages: ev.pages, t: ev.t };
+        this.stage.facts = "done";
+        if (this.data.final) {
+          if (ev.confidence) this.data.final.confidence = ev.confidence;
+          if (!this.pendingFinal) this.paintFinal();
+        }
         break;
       case "error":
         this.fail(ev.message);
@@ -365,8 +416,7 @@ class BotView {
     if (this.raf) return;
     this.shown = this.shown || 0;
     const step = () => {
-      const target = this.data.text.length;
-      const backlog = target - this.shown;
+      const backlog = this.data.text.length - this.shown;
       if (backlog > 0) {
         this.shown += Math.max(3, Math.ceil(backlog / 7));
         this.answerEl.innerHTML = md(stripConfidence(this.data.text.slice(0, this.shown)));
@@ -374,120 +424,91 @@ class BotView {
       }
       if (this.shown < this.data.text.length) { this.raf = requestAnimationFrame(step); return; }
       this.raf = 0;
-      if (this.pendingFinal) { const f = this.pendingFinal; this.pendingFinal = null; this.finish(f); }
+      if (this.pendingFinal) { this.pendingFinal = false; this.done(); }
     };
     this.raf = requestAnimationFrame(step);
   }
 
-  summary(final) {
-    const run = this.data.run;
-    if (final.mode === "direct") return "Answered instantly by the Planner";
-    if (final.mode === "single") return "Single agent";
-    const n = run.experts.length;
-    const team = `${n} expert${n > 1 ? "s" : ""}`;
-    if (final.verified === true) return `${team} · verified by Checker`;
-    if (final.verified === false) return `${team} · checked with notes`;
-    return team;
-  }
-
-  finish(final, restoring = false) {
-    if (!restoring && this.raf) {          // let the typewriter finish first
-      this.data.text = this.data.text || final.text;
-      this.data.final = final;             // saved even if the user leaves mid-animation
-      this.pendingFinal = final;
-      return;
-    }
-    if (!restoring && !this.data.text && final.text) {  // nothing streamed: type the final text
+  finish(final) {
+    this.data.final = final;                       // saved even if the user leaves mid-animation
+    if (this.raf) { this.pendingFinal = true; return; }          // let the typewriter finish first
+    if (!this.data.text && final.text) {                         // nothing streamed: type the final text
       this.data.text = final.text;
-      this.data.final = final;
-      this.pendingFinal = final;
+      this.pendingFinal = true;
       return this.paintAnswer();
     }
-    this.data.final = final;
-    this.data.text = final.text;
-    clearInterval(this.timer);
-    cancelAnimationFrame(this.raf); this.raf = 0;
-    this.run.classList.remove("live");
-    this.answerEl.classList.remove("streaming");
-    this.ico.innerHTML = `<span class="ok-ico">${ICON.check}</span>`;
-    this.setLabel(this.summary(final));
-    this.timeEl.textContent = fmtTime(final.t);
-    this.node("answer", "done", final.t);
-    if (final.mode !== "direct" && final.mode !== "single" && !this.data.run.checker) this.node("checker", "skip");
-    this.planRaw.hidden = !this.planRaw.textContent;
+    this.done();
+  }
 
+  done() {
+    clearInterval(this.timer);
+    this.work.classList.remove("live");
+    this.work.classList.toggle("quick", this.data.final.mode !== "team");
+    this.stage.answer = "done";
+    this.paintFinal();
+    autoScroll();
+  }
+
+  /* everything that is known once the answer is complete */
+  paintFinal() {
+    const { final, run } = this.data;
     const sources = final.sources || [];
+    if (final.mode === "team") {
+      const who = names(run.experts.map((x) => x.name));
+      this.say(`${who} worked on this${run.checker ? ", and a checker read their notes" : ""}.`);
+    }
     this.answerEl.innerHTML = md(final.text, sources);
     this.busyEl.hidden = !final.busy;
+    this.data.text = final.text;
 
-    // checker notes (fast mode found issues)
     if (final.notes && final.notes.length) {
+      const fixed = final.verified;                // deep check: the experts already fixed these
       this.notesEl.hidden = false;
-      const title = final.verified ? "🛡️ Improved after review" : "⚠️ Checker notes";
-      this.notesEl.innerHTML = `<b>${title}</b><ul>${final.notes.map((n) => `<li>${esc(n)}</li>`).join("")}</ul>`;
+      this.notesEl.innerHTML = `<b>${fixed ? "Fixed before answering" : "The checker's notes on this answer"}</b>
+        <ul>${final.notes.map((x) => `<li>${esc(x.replace(/^Fixed after review - /, ""))}</li>`).join("")}</ul>`;
     }
+    this.drawFacts();
+    this.sourcesEl.innerHTML = sourcesHtml(sources, final.text);
+    this.sourcesEl.hidden = !sources.length;
 
-    // sources
-    this.sourcesEl.innerHTML = sources.map((s, i) => {
-      const isUrl = /^https?:\/\//.test(s.location);
-      const dom = isUrl ? new URL(s.location).hostname.replace(/^www\./, "") : `📄 ${s.location}`;
-      const tag = isUrl ? "a" : "div";
-      const attrs = isUrl ? ` href="${esc(s.location)}" target="_blank" rel="noopener noreferrer"` : "";
-      return `<${tag} class="src"${attrs}><span class="fav">${i + 1}</span><span class="meta"><span class="dom">${esc(dom)}</span><span class="ttl">${esc(s.title)}</span></span></${tag}>`;
-    }).join("");
-
-    // metrics (inside the agent panel)
-    const tps = final.tokens && final.t ? Math.round(final.tokens / (final.t / 1000)) : 0;
-    this.metricsEl.hidden = false;
-    this.metricsEl.innerHTML = [
-      ["latency", fmtTime(final.t)], ["llm calls", final.calls ?? "-"],
-      ["tokens", final.tokens ? `~${(final.tokens / 1000).toFixed(1)}k` : "-"], ["throughput", tps ? `${tps}/s` : "-"],
-    ].map(([k, v]) => `<div class="metric"><small>${k}</small><b>${v}</b></div>`).join("");
-
-    // footer badges
-    const conf = final.confidence ? `<span class="badge ${final.confidence.toLowerCase()}"><i></i>${esc(final.confidence)} confidence</span>` : "";
-    const ver = final.verified ? `<span class="badge ver">${ICON.check}Verified</span>` : "";
-    this.footEl.innerHTML = `${conf}${ver}<span class="badge mono">${fmtTime(final.t)}</span><span class="spacer"></span>
-      <button class="ghost" type="button" title="Copy answer" data-act="copy">${ICON.copy}</button>`;
-    this.footEl.querySelector('[data-act="copy"]').onclick = () => copyText(final.text);
-    if (!restoring) autoScroll();
+    const level = final.confidence;
+    this.footEl.innerHTML = `${level ? `<span class="conf ${esc(level.toLowerCase())}"><i></i>${esc(level)} confidence</span>` : ""}
+      <span>${final.mode === "team" ? "Answered" : "Quick reply"} in ${secs(final.t)}</span>
+      <button class="copy" type="button">Copy</button>`;
+    this.footEl.querySelector(".copy").onclick = () => copyText(final.text);
+    this.drawRoute();
   }
 
-  fail(message) {
-    clearInterval(this.timer);
-    this.run.classList.remove("live");
-    this.answerEl.classList.remove("streaming");
-    this.ico.innerHTML = "⚠️";
-    this.setLabel("Interrupted");
+  drawFacts() {
+    const { facts, final } = this.data;
+    const typing = this.pendingFinal || !final;
+    if (facts) this.factsEl.innerHTML = typing ? "" : factsHtml(facts, !!this.factsEl.querySelector("details[open]"));
+    else if (this.stage.facts === "active" && !typing) {
+      this.factsEl.innerHTML = `<p class="comparing" role="status"><span class="station active"></span>Comparing the facts with web pages</p>`;
+    } else this.factsEl.innerHTML = "";
+    this.factsEl.hidden = !this.factsEl.innerHTML;
+  }
+
+  fail(message, stopped = false) {
+    clearInterval(this.timer); clearTimeout(this.slow);
+    this.work.classList.remove("live");
+    if (this.data.final) { this.stage.facts = ""; return this.drawFacts(); }   // only the fact check was lost
+    this.working.clear();
     this.data.error = message;
-    if (!this.data.text) this.answerEl.innerHTML = `<div class="error-box">${esc(message)}</div>`;
-    else this.answerEl.insertAdjacentHTML("beforeend", `<div class="error-box" style="margin-top:10px">${esc(message)}</div>`);
+    this.work.classList.toggle("quick", !this.data.run.experts.length);
+    this.say("This answer was not finished.");
+    this.answerEl.insertAdjacentHTML("beforeend", `<p class="${stopped ? "stopped" : "error"}">${esc(message)}</p>`);
+    this.drawRoute();
   }
 
-  /* ---- rebuild a finished message from saved data ---- */
+  /* ---- rebuild a finished answer from saved data ---- */
   static restore(saved) {
-    const v = new BotView({ live: false, open: false });
-    const r = saved.run || {};
-    v.on({ type: "planner_start" });
-    if (r.planner) {
-      v.on({ type: "planner_done", ...r.planner, experts: r.planner.experts || [] });
-      (r.experts || []).forEach((x) => {
-        v.card(x);
-        v.on({ type: "expert_done", name: x.name, text: x.text, t: x.t ?? 0 });
-        if (x.revised) {
-          v.cards[x.name].el.querySelector(".tags").insertAdjacentHTML("beforeend", '<span class="tag rev">✏️ revised</span>');
-          v.cards[x.name].record.revised = true;
-        }
-      });
-      // card() pushed duplicates for experts listed in planner_done; keep one each
-      const seen = new Set();
-      v.data.run.experts = v.data.run.experts.filter((x) => !seen.has(x.name) && seen.add(x.name));
-    } else {
-      v.on({ type: "answer_start" });
-    }
-    if (r.checker) v.on({ type: "checker_done", ...r.checker });
-    if (saved.final) v.finish(saved.final, true);
-    else if (saved.error) { v.data.text = saved.text || ""; v.answerEl.innerHTML = md(saved.text || ""); v.fail(saved.error); }
+    const v = new AnswerView();
+    const run = saved.run || {};
+    v.data.run = { planner: run.planner || null, experts: run.experts || [], checker: run.checker || null };
+    v.data.facts = saved.facts || null;
+    if (saved.final) { v.data.final = saved.final; v.done(); }
+    else { v.data.text = saved.text || ""; v.answerEl.innerHTML = md(stripConfidence(v.data.text)); v.fail(saved.error || "The answer was cut off.", /^(You stopped|Stopped)/.test(saved.error)); }
     return v;
   }
 }
@@ -498,36 +519,42 @@ function saveChats() {
   store.set("nexus.chats", state.chats);
 }
 
+const bornAt = (chat) => chat.at || parseInt(chat.id.slice(-8), 36) || 0;   // older chats have the time in their id
+
 function renderHistory() {
-  if (!state.chats.length) { els.history.innerHTML = '<div class="empty-history">Your chats will appear here.</div>'; return; }
-  els.history.innerHTML = "";
-  for (const c of state.chats) {
-    const b = document.createElement("button");
-    b.type = "button";
-    b.className = "hitem" + (state.chat && state.chat.id === c.id ? " active" : "");
-    b.innerHTML = `<span>${esc(c.title)}</span><span class="del" title="Delete">${ICON.trash}</span>`;
-    b.onclick = (e) => {
-      if (e.target.closest(".del")) {
-        state.chats = state.chats.filter((x) => x.id !== c.id);
-        saveChats();
-        if (state.chat && state.chat.id === c.id) newChat(); else renderHistory();
-        return;
-      }
-      openChat(c.id);
-    };
-    els.history.append(b);
-  }
+  if (!state.chats.length) { els.history.innerHTML = "<p>Your chats will be listed here. They stay in this browser.</p>"; return; }
+  const today = new Date().setHours(0, 0, 0, 0);
+  const group = (c) => (bornAt(c) >= today ? "Today" : bornAt(c) >= today - 864e5 ? "Yesterday" : "Earlier");
+  let last = "";
+  els.history.innerHTML = state.chats.map((c) => {
+    const g = group(c);
+    const head = g === last ? "" : `<h2>${g}</h2>`;
+    last = g;
+    const active = state.chat && state.chat.id === c.id;
+    return `${head}<div class="chat${active ? " active" : ""}"><button class="open" type="button" data-open="${esc(c.id)}"${active ? ' aria-current="page"' : ""}>${esc(c.title)}</button>
+      <button class="del" type="button" data-del="${esc(c.id)}" aria-label="Delete “${esc(c.title)}”" title="Delete">${ICON.trash}</button></div>`;
+  }).join("");
 }
+
+els.history.addEventListener("click", (e) => {
+  const open = e.target.closest("[data-open]"), del = e.target.closest("[data-del]");
+  if (open) openChat(open.dataset.open);
+  if (del) {
+    state.chats = state.chats.filter((c) => c.id !== del.dataset.del);
+    saveChats();
+    if (state.chat && state.chat.id === del.dataset.del) newChat(); else renderHistory();
+  }
+});
 
 function newChat() {
   if (state.busy) stop();
-  state.chat = { id: uid(), title: "New chat", messages: [] };
+  state.chat = { id: uid(), at: Date.now(), title: "New chat", messages: [] };
   state.pending = [];
   renderAttachments();
   renderThread();
   renderHistory();
   closeSidebar();
-  els.input.focus({ preventScroll: true });
+  if (!touch) els.input.focus({ preventScroll: true });
 }
 
 function openChat(id) {
@@ -540,38 +567,38 @@ function openChat(id) {
   closeSidebar();
 }
 
-function renderThread() {
-  els.thread.innerHTML = "";
-  const msgs = state.chat.messages;
-  els.welcome.hidden = msgs.length > 0;
-  els.title.textContent = msgs.length ? state.chat.title : "Nexus";
-  for (const m of msgs) {
-    if (m.role === "user") els.thread.append(userEl(m));
-    else if (m.meta) els.thread.append(BotView.restore(m.meta).el);
-    else els.thread.append(simpleBotEl(m.content));
-  }
-  els.scroller.scrollTop = msgs.length ? els.scroller.scrollHeight : 0;  // welcome starts at the top
+function showTitle() {
+  const started = state.chat.messages.length > 0;
+  els.welcome.hidden = started;
+  els.main.classList.toggle("home", !started);
+  els.title.textContent = started ? state.chat.title : "Nexus";
+  document.title = started ? `${state.chat.title} - Nexus` : "Nexus";
 }
 
-function userEl(m) {
+function renderThread() {
+  els.thread.innerHTML = "";
+  for (const m of state.chat.messages) {
+    if (m.role === "user") els.thread.append(questionEl(m));
+    else if (m.meta) els.thread.append(AnswerView.restore(m.meta).el);
+    else els.thread.append(plainEl(m.content));
+  }
+  showTitle();
+  els.scroller.scrollTop = state.chat.messages.length ? els.scroller.scrollHeight : 0;
+}
+
+function questionEl(m) {
   const el = document.createElement("div");
-  el.className = "msg user";
-  if (m.files && m.files.length) {
-    el.innerHTML = `<div class="files">${m.files.map((f) => `<span class="file-chip">${ICON.file}${esc(f)}</span>`).join("")}</div>`;
-  }
-  if (m.content) {
-    const b = document.createElement("div");
-    b.className = "bubble";
-    b.textContent = m.content;
-    el.append(b);
-  }
+  const text = m.content || "";
+  el.className = "q" + (text.length > 140 || text.includes("\n") ? " long" : "");
+  el.innerHTML = (m.files && m.files.length ? `<div class="files">${m.files.map((f) => `<span>${ICON.file}${esc(f)}</span>`).join("")}</div>` : "")
+    + (text ? `<h2>${esc(text)}</h2>` : "");
   return el;
 }
 
-function simpleBotEl(text) {
-  const el = document.createElement("div");
-  el.className = "msg bot";
-  el.innerHTML = `<div class="avatar"><img src="/icons/icon-192.png" alt=""></div><div class="body"><div class="md">${md(text)}</div></div>`;
+function plainEl(text) {
+  const el = document.createElement("article");
+  el.className = "a";
+  el.innerHTML = `<div class="md">${md(text)}</div>`;
   return el;
 }
 
@@ -583,9 +610,9 @@ function autoScroll(force) {
 /* ===================================================== attachments ==== */
 function renderAttachments() {
   els.attachments.innerHTML = state.pending.map((f, i) => `
-    <span class="att ${f.status === "err" ? "err" : ""}">${f.status === "uploading" ? '<span class="spin"></span>' : ICON.file}${esc(f.name)}
-      <button class="x" type="button" data-i="${i}" aria-label="Remove">${ICON.x}</button></span>`).join("");
-  els.attachments.querySelectorAll(".x").forEach((b) => (b.onclick = () => { state.pending.splice(+b.dataset.i, 1); renderAttachments(); updateSend(); }));
+    <span class="att ${f.status === "err" ? "err" : ""}">${f.status === "uploading" ? '<span class="station active"></span>' : ICON.file}${esc(f.name)}${f.status === "uploading" ? " (reading)" : f.status === "err" ? " (could not be read)" : ""}
+      <button type="button" data-i="${i}" aria-label="Remove ${esc(f.name)}">${ICON.x}</button></span>`).join("");
+  els.attachments.querySelectorAll("button").forEach((b) => (b.onclick = () => { state.pending.splice(+b.dataset.i, 1); renderAttachments(); }));
   updateSend();
 }
 
@@ -599,13 +626,13 @@ async function uploadFiles(files) {
   [...files].forEach((f) => form.append("files", f));
   try {
     const res = await fetch("/api/upload", { method: "POST", body: form, headers: authHeaders() });
-    if (res.status === 401) { items.forEach((x) => (x.status = "err")); askPassword(); return; }
+    if (res.status === 401) { items.forEach((x) => (x.status = "err")); renderAttachments(); askPassword(); return; }
     const data = await res.json();
     items.forEach((x) => (x.status = res.ok && data.ok && data.added.includes(x.name) ? "ok" : "err"));
-    if (!res.ok || !data.ok) toast(data.error || data.note || "Couldn't read that file");
+    if (!res.ok || !data.ok) toast(data.error || data.note || "That file could not be read");
   } catch {
     items.forEach((x) => (x.status = "err"));
-    toast("Upload failed");
+    toast("The upload did not go through");
   }
   renderAttachments();
 }
@@ -614,11 +641,10 @@ async function uploadFiles(files) {
 function authHeaders() { return state.password ? { "X-App-Password": state.password } : {}; }
 
 function updateSend() {
-  const hasText = els.input.value.trim().length > 0;
-  const hasFiles = state.pending.some((f) => f.status === "ok");
-  els.send.disabled = !state.busy && !hasText && !hasFiles;
+  const ready = els.input.value.trim().length > 0 || state.pending.some((f) => f.status === "ok");
+  els.send.disabled = !state.busy && !ready;
   els.send.classList.toggle("stop", state.busy);
-  els.send.setAttribute("aria-label", state.busy ? "Stop" : "Send");
+  els.send.textContent = state.busy ? "Stop" : "Ask";
 }
 
 function stop() {
@@ -628,61 +654,84 @@ function stop() {
 async function send(textArg) {
   if (state.busy) return stop();
   const text = (textArg ?? els.input.value).trim();
-  if (state.pending.some((f) => f.status === "uploading")) return toast("Still reading your file…");
+  if (state.pending.some((f) => f.status === "uploading")) return toast("Your file is still being read");
   const files = state.pending.filter((f) => f.status === "ok").map((f) => f.name);
   if (!text && !files.length) return;
 
   const chat = state.chat;
   if (!state.chats.includes(chat)) state.chats.unshift(chat);
-  if (chat.title === "New chat") chat.title = (text || files[0]).slice(0, 48);
+  if (chat.title === "New chat") chat.title = (text || files[0]).slice(0, 60);
   const history = chat.messages.filter((m) => m.content).slice(-6).map((m) => ({ role: m.role, content: m.content }));
-  const userMsg = { role: "user", content: text, files };
-  chat.messages.push(userMsg);
-  els.welcome.hidden = true;
-  els.title.textContent = chat.title;
-  els.thread.append(userEl(userMsg));
+  const question = { role: "user", content: text, files };
+  chat.messages.push(question);
+  showTitle();
+  els.thread.append(questionEl(question));
   els.input.value = "";
-  autosize();
   state.pending = [];
   renderAttachments();
+  autosize();
   renderHistory();
   autoScroll(true);
 
-  if (!text) {  // files only: confirm, no LLM call
-    const reply = `Got it - I've read **${files.join(", ")}**. Ask me anything about ${files.length > 1 ? "them" : "it"}.`;
+  if (!text) {  // files only: confirm, no AI call
+    const reply = `I have read **${names(files)}**. What would you like to know about ${files.length > 1 ? "them" : "it"}?`;
     chat.messages.push({ role: "assistant", content: reply });
-    els.thread.append(simpleBotEl(reply));
+    els.thread.append(plainEl(reply));
     saveChats();
     return autoScroll(true);
   }
 
-  const view = new BotView({ live: true, open: state.opts.view });
+  const view = new AnswerView({ live: true, open: state.opts.view });
   els.thread.append(view.el);
   autoScroll(true);
+  const controller = new AbortController();
   state.busy = true;
-  state.controller = new AbortController();
+  state.controller = controller;
   updateSend();
+
+  // The answer is saved and the box is free again as soon as the answer is
+  // complete. The fact check arrives a little later and is saved with it.
+  let message = null;
+  const save = () => {
+    const { run, final, facts, error, text: partial } = view.data;
+    if (!message) { message = { role: "assistant" }; chat.messages.push(message); }
+    message.content = final ? final.text : partial;
+    message.meta = { run, final, facts, error, text: final ? "" : partial };
+    saveChats();
+  };
+  const release = () => {
+    if (state.controller !== controller) return;
+    state.busy = false;
+    state.controller = null;
+    updateSend();
+  };
 
   try {
     const res = await fetch("/api/chat", {
       method: "POST",
       headers: { "Content-Type": "application/json", ...authHeaders() },
-      body: JSON.stringify({ message: text, history, session_id: chat.id, web: true, team: true, deep: state.opts.deep }),
-      signal: state.controller.signal,
+      body: JSON.stringify({
+        message: text, history, session_id: chat.id, web: true, team: true, deep: state.opts.deep,
+        utc_offset: -new Date().getTimezoneOffset(),  // this device's clock: the server runs on UTC
+      }),
+      signal: controller.signal,
     });
-    if (res.status === 401) { view.fail("This demo is private - enter the password and resend."); askPassword(); }
-    else if (!res.ok || !res.body) view.fail("The server didn't respond. Is it still running?");
-    else await readEvents(res.body, (ev) => view.on(ev));
-    if (!view.data.final && !view.data.error) view.fail("The answer was cut off.");
+    if (res.status === 401) { view.fail("This demo is private. Enter the password, then ask again."); askPassword(); }
+    else if (!res.ok || !res.body) view.fail("The server did not answer. Please try again in a minute.");
+    else {
+      await readEvents(res.body, (ev) => {
+        view.on(ev);
+        if (ev.type === "final") { save(); release(); }
+      });
+    }
+    if (!view.data.final && !view.data.error) view.fail("The answer was cut off. Please ask again.");
+    else if (view.stage.facts === "active") view.fail();
   } catch (err) {
-    view.fail(err.name === "AbortError" ? "Stopped." : "Connection lost. Check that your phone is on the same Wi-Fi.");
+    if (err.name === "AbortError") view.fail("You stopped this answer.", true);
+    else view.fail("The connection was lost. Check your internet and ask again.");
   } finally {
-    state.busy = false;
-    state.controller = null;
-    updateSend();
-    const { run, final, error } = view.data;
-    chat.messages.push({ role: "assistant", content: final ? final.text : view.data.text, meta: { run, final, error, text: view.data.text } });
-    saveChats();
+    release();
+    save();
   }
 }
 
@@ -714,30 +763,10 @@ function autosize() {
   updateSend();
 }
 
-function renderChips() {
-  els.chips.querySelectorAll(".chip").forEach((c) => {
-    const k = c.dataset.opt;
-    c.classList.toggle("on", !!state.opts[k]);
-    c.setAttribute("aria-pressed", String(!!state.opts[k]));
-  });
-}
-
-els.chips.addEventListener("click", (e) => {
-  const chip = e.target.closest(".chip");
-  if (!chip) return;
-  const k = chip.dataset.opt;
-  state.opts[k] = !state.opts[k];
-  store.set("nexus.opts", state.opts);
-  renderChips();
-  if (k === "view") document.querySelectorAll(".run").forEach((r) => r.classList.toggle("open", state.opts.view));
-  const msg = {
-    deep: state.opts.deep ? "Deep check: review → revise → answer" : "Fast mode: verify while answering",
-    view: state.opts.view ? "Agent view on - watch the team work" : "Agent view off",
-  }[k];
-  toast(msg);
-});
-
+els.deep.checked = !!state.opts.deep;
+els.deep.addEventListener("change", () => { state.opts.deep = els.deep.checked; store.set("nexus.opts", state.opts); });
 els.composer.addEventListener("submit", (e) => { e.preventDefault(); send(); });
+els.composer.addEventListener("click", (e) => { if (e.target === els.composer) els.input.focus(); });
 els.input.addEventListener("input", autosize);
 els.input.addEventListener("keydown", (e) => {
   if (e.key === "Enter" && !e.shiftKey && !touch && !e.isComposing) { e.preventDefault(); send(); }
@@ -750,7 +779,7 @@ addEventListener("dragover", (e) => e.preventDefault());
 addEventListener("drop", (e) => { e.preventDefault(); if (e.dataTransfer.files.length) uploadFiles(e.dataTransfer.files); });
 
 /* ===================================================== sidebar etc ==== */
-function openSidebar() { els.sidebar.classList.add("open"); els.scrim.classList.add("show"); }
+function openSidebar() { els.sidebar.classList.add("open"); els.scrim.classList.add("show"); $("#newChat").focus(); }
 function closeSidebar() { els.sidebar.classList.remove("open"); els.scrim.classList.remove("show"); }
 $("#menuBtn").onclick = openSidebar;
 els.scrim.onclick = closeSidebar;
@@ -758,7 +787,9 @@ $("#newChat").onclick = newChat;
 $("#newChatTop").onclick = newChat;
 addEventListener("keydown", (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === "k") { e.preventDefault(); newChat(); }
-  if (e.key === "Escape" && state.busy) stop();
+  if (e.key !== "Escape" || $("dialog[open]")) return;
+  if (els.sidebar.classList.contains("open")) { closeSidebar(); $("#menuBtn").focus(); }
+  else if (state.busy) stop();
 });
 
 $("#phoneBtn").onclick = () => {
@@ -768,8 +799,8 @@ $("#phoneBtn").onclick = () => {
   $("#qrImg").src = "/api/qr.svg?url=" + encodeURIComponent(url);
   $("#lanUrl").textContent = url;
   $("#phoneHint").textContent = url.startsWith("https://")
-    ? "Works anywhere - Wi-Fi or mobile data. Scan:"
-    : "Connect your phone to the same Wi-Fi, then scan:";
+    ? "Scan this code with your phone's camera. It works on Wi-Fi and on mobile data."
+    : "Connect your phone to the same Wi-Fi as this computer, then scan this code.";
   $("#phoneDialog").showModal();
 };
 
@@ -781,14 +812,15 @@ function askPassword() {
 $("#lockForm").onsubmit = async (e) => {
   e.preventDefault();
   const attempt = $("#lockInput").value;
+  const problem = (text) => { $("#lockError").textContent = text; $("#lockError").hidden = !text; };
+  problem("");
   try {
     const res = await fetch("/api/check", { headers: { "X-App-Password": attempt } });
-    if (!res.ok) { toast("Wrong password"); $("#lockInput").select(); return; }
-  } catch { toast("Can't reach the server"); return; }
+    if (!res.ok) { problem("That password is not right."); $("#lockInput").select(); return; }
+  } catch { problem("The server cannot be reached. Please try again in a minute."); return; }
   state.password = attempt;
   store.set("nexus.pw", state.password);
   $("#lockDialog").close();
-  toast("Unlocked");
 };
 
 // install as an app (Chrome/Edge/Android when served over https or localhost)
@@ -798,45 +830,27 @@ $("#installBtn").onclick = async () => { if (!installEvent) return; installEvent
 if ("serviceWorker" in navigator && window.isSecureContext) navigator.serviceWorker.register("/sw.js").catch(() => {});
 
 /* ============================================================ boot ===== */
-function greet() {
-  const h = new Date().getHours();
-  $("#hello").textContent = h < 5 ? "Working late" : h < 12 ? "Good morning" : h < 18 ? "Good afternoon" : "Good evening";
-}
-
-function renderSuggestions() {
-  const box = $("#suggest");
-  box.innerHTML = SUGGESTIONS.map(([icon, tag, text], i) =>
-    `<button class="sg" type="button" data-i="${i}"><span class="si">${icon}</span><span><small>${tag}</small><span>${esc(text)}</span></span></button>`).join("");
-  box.querySelectorAll(".sg").forEach((b) => (b.onclick = () => send(SUGGESTIONS[+b.dataset.i][2])));
-}
+$("#suggest").innerHTML = SUGGESTIONS.map((q) => `<li><button type="button">${esc(q)}</button></li>`).join("");
+$("#suggest").addEventListener("click", (e) => { const b = e.target.closest("button"); if (b) send(b.textContent); });
 
 async function loadInfo() {
+  const say = (text) => { els.status.textContent = text; els.status.hidden = !text; };
   try {
-    const info = await (await fetch("/api/info")).json();
-    state.info = info;
-    const dot = $("#engineDot"), pill = $("#topPill");
-    if (info.demo) {
-      dot.className = "dot demo"; $("#engineText").textContent = "demo mode · sample replies";
-      pill.classList.add("demo"); $("#topPillText").textContent = "demo mode";
-    } else {
-      dot.className = "dot on"; $("#engineText").textContent = "4 agents · online";
-    }
-    if (info.password) {  // ask unless the saved password still works
+    state.info = await (await fetch("/api/info")).json();
+    say(state.info.demo ? "Demo mode: sample replies, no AI is connected." : "");
+    if (state.info.password) {  // ask unless the saved password still works
       const ok = state.password && (await fetch("/api/check", { headers: authHeaders() })).ok;
       if (!ok) askPassword();
     }
   } catch {
-    $("#engineText").textContent = "offline";
+    say("The server cannot be reached.");
   }
 }
 
-greet();
-renderSuggestions();
-renderChips();
 newChat();
 loadInfo().then(() => {
-  // shareable "ask" links:  /?q=your+question   (&view=1 opens the agent view)
+  // shareable "ask" links:  /?q=your+question   (&view=1 shows the work)
   const params = new URLSearchParams(location.search);
-  if (params.get("view") === "1") { state.opts.view = true; renderChips(); }
+  if (params.get("view") === "1") state.opts.view = true;
   if (params.get("q")) { history.replaceState(null, "", "/"); send(params.get("q")); }
 });
