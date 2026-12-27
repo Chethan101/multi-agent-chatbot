@@ -38,7 +38,7 @@ from llm import LLMClient, get_setting, load_config, warm_up
 from rag import build_index
 
 APP_NAME = "Nexus"
-APP_VERSION = "1.4.2"               # shown by /api/info, to check which build is live
+APP_VERSION = "1.4.3"               # shown by /api/info, to check which build is live
 WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_SESSIONS = 50                 # in-memory document sessions (oldest dropped)
 MAX_FILE_BYTES = 10 * 1024 * 1024 # 10 MB per uploaded file
@@ -256,7 +256,18 @@ async def http_error(_request: Request, exc: HTTPException) -> JSONResponse:
     return JSONResponse({"error": exc.detail}, status_code=exc.status_code)
 
 
-app.mount("/", StaticFiles(directory=WEB_DIR, html=True), name="web")
+class WebFiles(StaticFiles):
+    """The page and its files. Browsers have to ask whether a file has changed:
+    without this header, phones showed the old page for days after an update."""
+
+    def file_response(self, full_path, *args, **kwargs) -> Response:
+        response = super().file_response(full_path, *args, **kwargs)
+        is_font = str(full_path).endswith(".woff2")      # fonts never change, so they need no question
+        response.headers["Cache-Control"] = "public, max-age=31536000, immutable" if is_font else "no-cache"
+        return response
+
+
+app.mount("/", WebFiles(directory=WEB_DIR, html=True), name="web")
 
 
 # ---------------------------------------------------------------- entry ---
