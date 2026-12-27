@@ -1,0 +1,210 @@
+[
+ {
+  "question": "Who was Rabindranath Tagore?",
+  "answer": "Rabindranath Tagore (1861–1941) was a towering figure in Bengali and global literature, a polymath who reshaped Bengali literature and music, as well as Indian art, with contextual modernism in the late 19th and early 20th centuries. \n\nKey facts about him:\n* **Nobel Laureate:** In 1913, he became the first non-European to win the Nobel Prize in Literature, largely for his deeply sensitive, fresh, and beautiful verse collection, *Gitanjali* (Song Offerings).\n* **Poet and Writer:** He wrote thousands of songs (collectively known as *Rabindra Sangeet*), plays, short stories, and novels that explored themes of spirituality, nationalism, and human relationships.\n* **National Anthems:** He is unique for having written the national anthems of two countries: *Jana Gana Mana* for India and *Amar Shonar Bangla* for Bangladesh. (Sri Lanka's national anthem is also heavily inspired by his work).\n* **Philosopher and Educator:** He founded Visva-Bharati University in Santiniketan, aiming to create an alternative center of learning that blended traditional Indian education with global perspectives.",
+  "errors": [
+   [
+    [
+     "In 1913",
+     "In 1923"
+    ],
+    [
+     "Santiniketan",
+     "Varanasi"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "What is the Statue of Liberty and who designed it?",
+  "answer": "The Statue of Liberty is a colossal neoclassical sculpture on Liberty Island in New York Harbor in New York City. The copper statue, a gift from the people of France to the people of the United States, was designed by the French sculptor **Frédéric-Auguste Bartholdi**, and its metal framework was built by the engineer **Gustave Eiffel**. It was dedicated on October 28, 1886.",
+  "errors": [
+   [
+    [
+     "October 28, 1886",
+     "October 28, 1896"
+    ],
+    [
+     "French sculptor",
+     "Italian sculptor"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Tell me about the Red Fort in Delhi.",
+  "answer": "The **Red Fort** (Lal Qila) is a historic fortification in Old Delhi, India, that served as the main residence of the Mughal Emperors for nearly 200 years. \n\nKey details about the Red Fort:\n- **Construction:** Commissioned by the Mughal Emperor **Shah Jahan** in 1638 when he decided to shift his capital from Agra to Delhi (Shahjahanabad). It was completed in 1648.\n- **Architecture:** Designed by the architect Ustad Ahmad Lahori (who also designed the Taj Mahal), the fort is made of red sandstone, giving it its iconic name. Its design represents a peak in Mughal architecture, fusing Persian, Timurid, and Hindu traditions.\n- **Key Structures:** Inside the fort are notable structures such as the *Diwan-i-Aam* (Hall of Public Audiences), *Diwan-i-Khas* (Hall of Private Audiences, once home to the Peacock Throne), the *Rang Mahal* (Color Palace), and the *Moti Masjid* (Pearl Mosque).\n- **Historical Significance:** It was the site from which the last Mughal emperor, Bahadur Shah Zafar, was deposed by the British in 1857. \n- **Modern Significance:** Today, it is a powerful symbol of Indian sovereignty. Every year on **Independence Day** (August 15), the Prime Minister of India hoists the national flag at the fort's main gate (Lahori Gate) and delivers a nationally televised speech.\n- **UNESCO Status:** It was designated a **UNESCO World Heritage Site** in 2007.",
+  "errors": [
+   [
+    [
+     "Shah Jahan** in 1638",
+     "Aurangzeb** in 1638"
+    ],
+    [
+     "completed in 1648",
+     "completed in 1668"
+    ],
+    [
+     "Site** in 2007",
+     "Site** in 1997"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Who was Albert Einstein?",
+  "answer": "Albert Einstein (1879–1955) was a German-born theoretical physicist who is widely regarded as one of the most influential and important scientists of all time. \n\nHe is best known for developing the **theory of relativity**, and he also made foundational contributions to quantum mechanics. His mass-energy equivalence formula, **$E=mc^2$**, is arguably the world's most famous equation. He was awarded the 1921 Nobel Prize in Physics for his explanation of the photoelectric effect, which was a pivotal step in the development of quantum theory. \n\nBeyond his scientific achievements, Einstein became a global cultural icon, known for his distinctive hair, expressive face, and humanitarian and pacifist advocacy later in life.",
+  "errors": [
+   [
+    [
+     "1921 Nobel Prize in Physics",
+     "1931 Nobel Prize in Physics"
+    ],
+    [
+     "photoelectric effect",
+     "Doppler effect"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Tell me about the Sydney Opera House.",
+  "answer": "The Sydney Opera House is one of the 20th century's most famous and distinctive architectural masterpieces. Located on Sydney Harbour in Sydney, Australia, it was designed by the Danish architect Jørn Utzon and officially opened on October 20, 1973. \n\nKey facts about the Sydney Opera House include:\n- **Architecture:** It is renowned for its expressionist design, featuring a series of large, pre",
+  "errors": [
+   [
+    [
+     "Danish architect",
+     "Swedish architect"
+    ],
+    [
+     "October 20, 1973",
+     "October 20, 1983"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "What happened in the Chernobyl disaster?",
+  "answer": "The Chernobyl disaster was a catastrophic nuclear accident that occurred on April 26, 1986, at the Chernobyl Nuclear Power Plant in the Ukrainian Soviet Socialist Republic (then part of the Soviet Union). \n\nDuring a late-night safety test that went drastically wrong, a sudden surge in power caused a steam explosion and open-air graphite fire in Reactor Number 4. This destroyed the reactor building and released massive amounts of radioactive material into the atmosphere, which spread across large parts of the Soviet Union and Europe. \n\n**Key consequences of the disaster include:**\n* **Casualties:** Two workers died immediately in the explosion, and dozens more (first responders and plant workers) died within weeks from acute radiation syndrome (ARS). Long-term health effects, including increased rates of thyroid cancer, affected thousands.\n* **Evacuation:** The nearby city of Pripyat and a surrounding 30-kilometer (19-mile) exclusion zone were evacuated, displacing over 100,000 residents permanently.\n* **Environmental Impact:** Vast areas of land contaminated by radiation remain largely uninhabitable today, though wildlife has naturally rebounded within the abandoned exclusion zone.\n* **Containment:** The destroyed reactor was eventually encased in a massive concrete structure known as the \"Sarcophagus,\" which was later reinforced in 2016 by a larger, advanced New Safe Confinement arch to prevent further radiation leaks.",
+  "errors": [
+   [
+    [
+     "April 26, 1986",
+     "April 26, 1988"
+    ],
+    [
+     "Reactor Number 4",
+     "Reactor Number 2"
+    ],
+    [
+     "30-kilometer (19-mile)",
+     "80-kilometer (50-mile)"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "When was the Panama Canal built and why does it matter?",
+  "answer": "The Panama Canal was built primarily between **1904 and 1914** (though the French attempted an earlier, unsuccessful effort starting in 1881). It officially opened on August 15, 1914.\n\n**Why it matters:**\n1. **Global Trade and Shipping:** It is a vital artificial waterway that connects the Atlantic Ocean to the Pacific Ocean, drastically shortening maritime travel routes. Ships no longer need to navigate around the treacherous southern tip of South America (Cape Horn), saving weeks of travel time and immense fuel costs.\n2. **Economic Impact:** By facilitating faster and cheaper movement of goods between the Americas, Asia, and Europe, it acts as a cornerstone of international commerce and global supply chains.\n3. **Strategic and Military Value:** Historically and strategically, it allowed the U.S. Navy (and commercial vessels) to quickly shift fleets between two oceans, solidifying geopolitical influence.",
+  "errors": [
+   [
+    [
+     "August 15, 1914",
+     "August 15, 1924"
+    ],
+    [
+     "Atlantic Ocean to the Pacific",
+     "Atlantic Ocean to the Indian"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Who founded Microsoft and when?",
+  "answer": "Microsoft was founded by **Bill Gates** and **Paul Allen** on **April 4, 1975**.",
+  "errors": [
+   [
+    [
+     "April 4, 1975",
+     "April 4, 1985"
+    ]
+   ],
+   [
+    [
+     "Paul Allen",
+     "Steve Jobs"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Tell me about the Colosseum in Rome.",
+  "answer": "The **Colosseum** (also known as the Flavian Amphitheatre) is one of Rome's most iconic and enduring symbols of imperial power and engineering genius. Here is a quick overview:\n\n* **What it is:** The largest ancient amphitheatre ever built, located in the center of Rome, Italy. \n* **Construction:** Commissioned around 70–72 AD by Emperor Vespasian of the Flavian dynasty and completed in 80 AD under his successor, Titus.\n* **Capacity & Size:** It could hold an estimated 50,000 to 80,000 spectators, who watched a variety of events.\n* **Events held:** Famous for gladiatorial combats, public spectacles, animal hunts (*venationes*), executions, re-enactments of famous battles, and dramas based on classical mythology. It even occasionally hosted mock naval battles (*naumachiae*) by flooding the arena floor.\n* **Architecture:** Built of travertine limestone, tuff, and brick-faced concrete. It features a complex system of underground tunnels, rooms, and elevators known as the *hypogeum*, where gladiators and animals were kept before entering the arena.\n* **Modern Status:** Today, it is one of Italy's top tourist attractions, a UNESCO World Heritage Site, and a global symbol of both the grandeur and the cruelty of ancient Rome. \n\nWould you like to know more about its architecture, history, or how to visit it?",
+  "errors": [
+   [
+    [
+     "Emperor Vespasian",
+     "Emperor Nero"
+    ],
+    [
+     "50,000 to 80,000",
+     "150,000 to 180,000"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Who was Alan Turing?",
+  "answer": "Alan Turing (1912–1954) was an English mathematician, computer scientist, logician, and cryptanalyst, widely regarded as the father of modern computer science and artificial intelligence. \n\nKey aspects of his life and work include:\n* **Bletchley Park and WWII:** During World War II, Turing played a pivotal role at Bletchley Park in cracking intercepted coded messages, most notably the German Enigma machine. His electromechanical machine, the *Bombe*, helped save millions of lives by significantly shortening the war in Europe.\n* **Theoretical Computer Science:** In 1936, he introduced the concept of the \"Universal Turing Machine,\" a theoretical model that laid the mathematical foundation for modern programmable computers.\n* **Artificial Intelligence:** He proposed the famous **Turing Test** in 1950 as a benchmark for determining whether a machine can exhibit human-equivalent intelligence.\n* **Persecution and Legacy:** Despite his monumental contributions, Turing was prosecuted in 1952 by the British government for his homosexuality (which was then illegal) and subjected to chemical castration. He died of cyanide poisoning in 1954 at the age of 41, widely believed to be suicide. Decades later, in 2009, the British government issued a formal public apology, and he was granted a posthumous royal pardon in 2013. Today, his face appears on the British £50 note.",
+  "errors": [
+   [
+    [
+     "In 1936",
+     "In 1956"
+    ],
+    [
+     "at the age of 41",
+     "at the age of 61"
+    ],
+    [
+     "£50 note",
+     "£5 note"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Tell me about the James Webb Space Telescope.",
+  "answer": "The James Webb Space Telescope (JWST) is a large, space-based infrared telescope optimized for astronomy. Launched on December 25, 2021, it is the premier observatory of the next decade, designed to answer fundamental questions about the universe: looking back over 13.5 billion years to see the first stars and galaxies formed after the Big Bang, studying how galaxies evolve, observing the formation of stars and planetary systems, and analyzing the atmospheres of exoplanets for potential signs of life. \n\nKey features include its massive 6.5-meter primary mirror composed of 18 hexagonal segments of gold-plated beryllium, and a giant five-layer sunshield that keeps the instruments extremely cold (below -388°F or -233°C) so",
+  "errors": [
+   [
+    [
+     "December 25, 2021",
+     "December 25, 2018"
+    ],
+    [
+     "6.5-meter primary",
+     "2.5-meter primary"
+    ]
+   ]
+  ]
+ },
+ {
+  "question": "Give a short history of the Linux operating system.",
+  "answer": "The history of the Linux operating system began in 1991 in Helsinki, Finland, when a university student named **Linus Torvalds** started working on a free, open-source alternative to the proprietary",
+  "errors": [
+   [
+    [
+     "in 1991",
+     "in 1981"
+    ]
+   ],
+   [
+    [
+     "Helsinki, Finland",
+     "Oslo, Norway"
+    ]
+   ]
+  ]
+ }
+]

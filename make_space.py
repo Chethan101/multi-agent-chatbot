@@ -11,27 +11,28 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 OUT = ROOT / "dist" / "deploy"
-FILES = ["server.py", "llm.py", "rag.py", "tools.py", "requirements.txt", "Dockerfile",
+FILES = ["server.py", "llm.py", "rag.py", "tools.py", "factcheck.py", "requirements.txt", "Dockerfile",
          ".dockerignore", "render.yaml"]
-FOLDERS = ["agents", "web"]
+FOLDERS = ["agents", "web", "models"]
 FORBIDDEN = {".env", "secrets.toml"}   # safety net
 
 DEPLOY_README = """---
 title: Nexus
-emoji: ✨
-colorFrom: purple
-colorTo: blue
+emoji: 🚉
+colorFrom: yellow
+colorTo: gray
 sdk: docker
 app_port: 7860
 pinned: false
-short_description: Multi-agent AI assistant - planner, parallel experts, checker
+short_description: AI experts answer, a small model checks the facts
 ---
 
-# Nexus: Multi-Agent Intelligence
+# Nexus
 
-A team of AI agents (Planner -> parallel Experts -> Checker -> Answer) with live
-web search, document Q&A, sources and confidence. Install it on your phone:
-Safari > Share > Add to Home Screen, or Chrome > Install app.
+Ask a question. A planner picks two or three AI experts, they work at the same
+time, a checker reads their notes, and a small language model compares the facts
+in the answer with web pages. To keep it on your phone: Safari > Share > Add to
+Home Screen, or Chrome > Install app.
 
 Settings are environment variables / secrets on the host (never in the code):
 `LLM_PROVIDER`, `GOOGLE_API_KEY` (or `GROQ_API_KEY`), `APP_PASSWORD`.

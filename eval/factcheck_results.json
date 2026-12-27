@@ -1,0 +1,890 @@
+{
+ "as_is": [
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Rabindranath Tagore lived from 1861 to 1941.",
+   "verdict": "found",
+   "quote": "Rabindranath Tagore (Bengali: [ˈrobind̪ɾonat̪ʰ ˈʈʰakuɾ] ; 7 May 1861 – 7 August 1941) was an Indian Bengali polymath who worked as a poet, author, playwright, musician, composer, philosopher, social reformer, and painter.",
+   "source": {
+    "title": "Rabindranath Tagore - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Rabindranath_Tagore"
+   }
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Rabindranath Tagore won the Nobel Prize in Literature in 1913.",
+   "verdict": "found",
+   "quote": "In 1913, Tagore became the first Indian and non-European to win a Nobel Prize in any category, and also the first lyricist to win the Nobel Prize in Literature.",
+   "source": {
+    "title": "Rabindranath Tagore - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Rabindranath_Tagore"
+   }
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Rabindranath Tagore was the first non-European to win the Nobel Prize in Literature.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Rabindranath Tagore wrote the verse collection Gitanjali.",
+   "verdict": "found",
+   "quote": "Gitanjali (Bengali: গীতাঞ্জলি, lit. ''Song offering'') is a collection of poems by the Bengali poet Rabindranath Tagore.",
+   "source": {
+    "title": "Gitanjali - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Gitanjali"
+   }
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Rabindranath Tagore wrote the national anthem Jana Gana Mana for India.",
+   "verdict": "found",
+   "quote": "His compositions were chosen by two nations as national anthems: India's \"Jana Gana Mana\" and Bangladesh's \"Amar Sonar Bangla\".",
+   "source": {
+    "title": "Rabindranath Tagore - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Rabindranath_Tagore"
+   }
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Rabindranath Tagore wrote the national anthem Amar Shonar Bangla for Bangladesh.",
+   "verdict": "found",
+   "quote": "In 1971, Amar Shonar Bangla became the national anthem of Bangladesh.",
+   "source": {
+    "title": "Rabindranath Tagore - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Rabindranath_Tagore"
+   }
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Sri Lanka's national anthem is heavily inspired by the work of Rabindranath Tagore.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "text": "Rabindranath Tagore founded Visva-Bharati University in Santiniketan.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "text": "The Statue of Liberty is a neoclassical sculpture.",
+   "verdict": "found",
+   "quote": "The Statue of Liberty (Liberty Enlightening the World, French: La Liberté éclairant le monde) is a colossal neoclassical sculpture of a robed and crowned woman located on Liberty Island, part of New York City, in New York Harbor.",
+   "source": {
+    "title": "Statue of Liberty - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Statue_of_Liberty"
+   }
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "text": "The Statue of Liberty is located on Liberty Island in New York Harbor in New York City.",
+   "verdict": "found",
+   "quote": "The Statue of Liberty (Liberty Enlightening the World, French: La Liberté éclairant le monde) is a colossal neoclassical sculpture of a robed and crowned woman located on Liberty Island, part of New York City, in New York Harbor.",
+   "source": {
+    "title": "Statue of Liberty - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Statue_of_Liberty"
+   }
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "text": "The Statue of Liberty is a gift from the people of France to the people of the United States.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "text": "The Statue of Liberty was designed by the French sculptor Frédéric-Auguste Bartholdi.",
+   "verdict": "found",
+   "quote": "The copper-clad statue, a gift to the United States from the people of France, was designed by French sculptor Frédéric Auguste Bartholdi, and its metal framework built by Gustave Eiffel.",
+   "source": {
+    "title": "Statue of Liberty - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Statue_of_Liberty"
+   }
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "text": "The metal framework of the Statue of Liberty was built by the engineer Gustave Eiffel.",
+   "verdict": "conflict",
+   "quote": "Norwegian immigrant civil engineer Joachim Goschen Giæver designed the structural framework for the Statue of Liberty.",
+   "source": {
+    "title": "Statue of Liberty - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Statue_of_Liberty"
+   }
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "text": "The Statue of Liberty was dedicated on October 28, 1886.",
+   "verdict": "found",
+   "quote": "After the pedestal was constructed and the artwork reassembled, Liberty Enlightening the World was formally dedicated in New York on October 28, 1886.",
+   "source": {
+    "title": "Statue of Liberty - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Statue_of_Liberty"
+   }
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The Red Fort is a historic fortification in Old Delhi, India.",
+   "verdict": "found",
+   "quote": "The Red Fort (Lal Qila in Hindi; Hindi pronunciation: [laːl 'qɪlaː]) is a historic Mughal fort located in the Old Delhi area of Delhi, India.",
+   "source": {
+    "title": "Red Fort - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Red_Fort"
+   }
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The Red Fort served as the main residence of the Mughal Emperors for nearly 200 years.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The Red Fort was commissioned by the Mughal Emperor Shah Jahan in 1638.",
+   "verdict": "found",
+   "quote": "Emperor Shah Jahan commissioned the construction of the Red Fort on 12 May 1638, following his decision to shift his capital from Agra to Delhi.",
+   "source": {
+    "title": "Red Fort - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Red_Fort"
+   }
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "Shah Jahan shifted his capital from Agra to Delhi.",
+   "verdict": "found",
+   "quote": "Serving as the main residence of the Mughal emperors, it was commissioned by Emperor Shah Jahan on the 12th of May 1639; the fort was constructed following his decision to shift the Mughal capital from Agra to Delhi.",
+   "source": {
+    "title": "Red Fort - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Red_Fort"
+   }
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The Red Fort was completed in 1648.",
+   "verdict": "found",
+   "quote": "Supervised by Shah Jahan, it was completed on 6 April 1648.",
+   "source": {
+    "title": "Red Fort - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Red_Fort"
+   }
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The Red Fort was designed by the architect Ustad Ahmad Lahori.",
+   "verdict": "found",
+   "quote": "Originally adorned in red and white, the fort's design is attributed to Ustad Ahmad Lahori, the architect of the Taj Mahal.",
+   "source": {
+    "title": "Red Fort - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Red_Fort"
+   }
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The last Mughal emperor, Bahadur Shah Zafar, was deposed by the British at the Red Fort in 1857.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The Prime Minister of India hoists the national flag at the fort's Lahori Gate every year on Independence Day.",
+   "verdict": "found",
+   "quote": "Since then, the Prime Minister of India has ceremonially raised the national tricolour at the main gate each year on Independence Day, then delivering a nationally broadcast address from its ramparts.",
+   "source": {
+    "title": "Red Fort - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Red_Fort"
+   }
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "text": "The Red Fort was designated a UNESCO World Heritage Site in 2007.",
+   "verdict": "found",
+   "quote": "The fort was designated a UNESCO World Heritage site in 2007.",
+   "source": {
+    "title": "Red Fort | Old Delhi, History, & Facts | BritannicaRed Fort in Delhi - A Historic Monument of India | Incredible ...Delhi's Red Fort: The Complete Guide - TripSavvyRed Fort - History and Facts | History HitDelhi Red Fort - Lonely PlanetRed Fort Complex | Ministry of Culture",
+    "location": "https://www.britannica.com/topic/Red-Fort"
+   }
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "text": "Albert Einstein lived from 1879 to 1955.",
+   "verdict": "found",
+   "quote": "Aug 26, 2019 · Albert Einstein (March 14, 1879–April 18, 1955), a German-born theoretical physicist who lived during the 20th century, revolutionized scientific thought.",
+   "source": {
+    "title": "Albert Einstein: Biography, Physicist, Nobel Prize WinnerAlbert Einstein - HISTORYAlbert Einstein Facts | BritannicaAlbert Einstein – Biographical - NobelPrize.orgBiography of Albert Einstein, Theoretical Physicist - ThoughtCo",
+    "location": "https://www.biography.com/scientists/albert-einstein"
+   }
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "text": "Albert Einstein was a German-born theoretical physicist.",
+   "verdict": "found",
+   "quote": "Albert Einstein[a] (14 March 1879 – 18 April 1955) was a German-born theoretical physicist best known for developing the theory of relativity.",
+   "source": {
+    "title": "Albert Einstein - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Albert_Einstein"
+   }
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "text": "Albert Einstein developed the theory of relativity.",
+   "verdict": "found",
+   "quote": "Albert Einstein[a] (14 March 1879 – 18 April 1955) was a German-born theoretical physicist best known for developing the theory of relativity.",
+   "source": {
+    "title": "Albert Einstein - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Albert_Einstein"
+   }
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "text": "Albert Einstein made foundational contributions to quantum mechanics.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "text": "Albert Einstein created the mass-energy equivalence formula, E=mc^2.",
+   "verdict": "found",
+   "quote": "Albert Einstein is best known for his equation E = mc2, which states that energy and mass (matter) are the same thing, just in different forms.",
+   "source": {
+    "title": "Albert Einstein | Biography, Relativity, Education ...Top StoriesAlbert Einstein: Biography, Physicist, Nobel Prize WinnerAlbert Einstein - HISTORYAlbert Einstein Facts | BritannicaAlbert Einstein – Biographical - NobelPrize.orgBiography of Albert Einstein, Theoretical Physicist - ThoughtCo",
+    "location": "https://www.britannica.com/biography/Albert-Einstein"
+   }
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "text": "Albert Einstein was awarded the 1921 Nobel Prize in Physics.",
+   "verdict": "found",
+   "quote": "In 1921, he won the Nobel Prize in Physics for his explanation of the ...",
+   "source": {
+    "title": "Albert Einstein: Biography, Physicist, Nobel Prize WinnerAlbert Einstein - HISTORYAlbert Einstein Facts | BritannicaAlbert Einstein – Biographical - NobelPrize.orgBiography of Albert Einstein, Theoretical Physicist - ThoughtCo",
+    "location": "https://www.biography.com/scientists/albert-einstein"
+   }
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "text": "Albert Einstein received the Nobel Prize in Physics for his explanation of the photoelectric effect.",
+   "verdict": "found",
+   "quote": "He developed the special and general theories of relativity and won the Nobel Prize for Physics in 1921 for his explanation of the photoelectric effect.",
+   "source": {
+    "title": "Albert Einstein: Biography, Physicist, Nobel Prize WinnerAlbert Einstein - HISTORYAlbert Einstein Facts | BritannicaAlbert Einstein – Biographical - NobelPrize.orgBiography of Albert Einstein, Theoretical Physicist - ThoughtCo",
+    "location": "https://www.biography.com/scientists/albert-einstein"
+   }
+  },
+  {
+   "question": "Tell me about the Sydney Opera House.",
+   "text": "The Sydney Opera House is located on Sydney Harbour in Sydney, Australia.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the Sydney Opera House.",
+   "text": "The Sydney Opera House was designed by the Danish architect Jørn Utzon.",
+   "verdict": "found",
+   "quote": "Designed by Danish architect Jørn Utzon and completed by an Australian architectural team headed by Peter Hall, the building was formally opened by Queen Elizabeth II on 20 October 1973, 16 years after Utzon's 1957 selection as winner of an international design competition.",
+   "source": {
+    "title": "Sydney Opera House - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Sydney_Opera_House"
+   }
+  },
+  {
+   "question": "Tell me about the Sydney Opera House.",
+   "text": "The Sydney Opera House was officially opened on October 20, 1973.",
+   "verdict": "found",
+   "quote": "The Sydney Opera House was formally opened by Queen Elizabeth II, on 20 October 1973.",
+   "source": {
+    "title": "Sydney Opera House - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Sydney_Opera_House"
+   }
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "The Chernobyl disaster occurred on April 26, 1986.",
+   "verdict": "found",
+   "quote": "The Chernobyl disaster was a nuclear accident that occurred on 26 April 1986 at the Chernobyl Nuclear Power Plant in present-day Ukraine.",
+   "source": {
+    "title": "Effects of the Chernobyl disaster - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Effects_of_the_Chernobyl_disaster"
+   }
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "The Chernobyl disaster occurred at the Chernobyl Nuclear Power Plant.",
+   "verdict": "found",
+   "quote": "The Chernobyl disaster was a nuclear accident that occurred on 26 April 1986 at the Chernobyl Nuclear Power Plant in present-day Ukraine.",
+   "source": {
+    "title": "Effects of the Chernobyl disaster - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Effects_of_the_Chernobyl_disaster"
+   }
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "The Chernobyl Nuclear Power Plant was located in the Ukrainian Soviet Socialist Republic.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "A power surge caused a steam explosion and open-air graphite fire in Reactor Number 4.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "Two workers died immediately in the explosion.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "The city of Pripyat was evacuated.",
+   "verdict": "found",
+   "quote": "Pripyat was officially proclaimed a city in 1979 and had grown to a population of 49,360 before it was evacuated on 27 April 1986, one day after the Chernobyl nuclear disaster.",
+   "source": {
+    "title": "Pripyat - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Pripyat"
+   }
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "A surrounding 30-kilometer exclusion zone was evacuated.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "Over 100,000 residents were displaced permanently.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "The destroyed reactor was encased in a concrete structure known as the Sarcophagus.",
+   "verdict": "found",
+   "quote": "The destroyed reactor was encased in a concrete and lead sarcophagus in 1986, followed in 2016 by a large steel confinement shelter to prevent further escape of radioactivity.",
+   "source": {
+    "title": "Chernobyl Nuclear Power Plant - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Chernobyl_Nuclear_Power_Plant"
+   }
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "text": "The Sarcophagus was reinforced in 2016 by the New Safe Confinement arch.",
+   "verdict": "found",
+   "quote": "The Chernobyl New Safe Confinement, rolled into place in November 2016, allows for the dismantling of the sarcophagus and for radioactive material to be removed.",
+   "source": {
+    "title": "Chernobyl Nuclear Power Plant sarcophagus - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Chernobyl_Nuclear_Power_Plant_sarcophagus"
+   }
+  },
+  {
+   "question": "When was the Panama Canal built and why does it matter?",
+   "text": "The Panama Canal was built primarily between 1904 and 1914.",
+   "verdict": "found",
+   "quote": "United States construction of the Panama canal, 1904–1914",
+   "source": {
+    "title": "Panama Canal - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Panama_Canal"
+   }
+  },
+  {
+   "question": "When was the Panama Canal built and why does it matter?",
+   "text": "The French attempted an earlier, unsuccessful effort starting in 1881.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "When was the Panama Canal built and why does it matter?",
+   "text": "The Panama Canal officially opened on August 15, 1914.",
+   "verdict": "found",
+   "quote": "The canal was formally opened on 15 August 1914, with the passage of the cargo ship SS Ancon.",
+   "source": {
+    "title": "Panama Canal - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Panama_Canal"
+   }
+  },
+  {
+   "question": "When was the Panama Canal built and why does it matter?",
+   "text": "The Panama Canal connects the Atlantic Ocean to the Pacific Ocean.",
+   "verdict": "found",
+   "quote": "Dec 6, 2026 · Panama Canal, lock -type canal, owned and administered by the Republic of Panama, that connects the Atlantic and Pacific oceans through the narrow Isthmus of Panama.",
+   "source": {
+    "title": "Panama Canal | Definition, History, Ownership, Treaty, Map ...",
+    "location": "https://www.britannica.com/topic/Panama-Canal"
+   }
+  },
+  {
+   "question": "Who founded Microsoft and when?",
+   "text": "Microsoft was founded by Bill Gates.",
+   "verdict": "found",
+   "quote": "Founded in 1975 by Bill Gates and Paul Allen to market BASIC interpreters for the Altair 8800, Microsoft rose to dominate the PC operating system market with MS-DOS in the mid-1980s, followed by Windows.",
+   "source": {
+    "title": "Microsoft - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Microsoft"
+   }
+  },
+  {
+   "question": "Who founded Microsoft and when?",
+   "text": "Microsoft was founded by Paul Allen.",
+   "verdict": "found",
+   "quote": "Founded in 1975 by Bill Gates and Paul Allen to market BASIC interpreters for the Altair 8800, Microsoft rose to dominate the PC operating system market with MS-DOS in the mid-1980s, followed by Windows.",
+   "source": {
+    "title": "Microsoft - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Microsoft"
+   }
+  },
+  {
+   "question": "Who founded Microsoft and when?",
+   "text": "Microsoft was founded on April 4, 1975.",
+   "verdict": "found",
+   "quote": "Gates and Allen established Microsoft on April 4, 1975, with Gates as CEO, and Allen suggested the name \"Micro-Soft\", short for micro-computer software.",
+   "source": {
+    "title": "Microsoft - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Microsoft"
+   }
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "text": "The Colosseum (also known as the Flavian Amphitheatre) is one of Rome's most iconic and enduring symbols of imperial power and engineering genius.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "text": "Here is a quick overview:",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "text": "What it is: The largest ancient amphitheatre ever built, located in the center of Rome, Italy.",
+   "verdict": "found",
+   "quote": "It is the largest ancient amphitheatre ever built, and is the largest standing amphitheatre in the world.",
+   "source": {
+    "title": "Colosseum - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Colosseum"
+   }
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "text": "Construction: Commissioned around 70–72 AD by Emperor Vespasian of the Flavian dynasty and completed in 80 AD under his successor, Titus.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "text": "Capacity & Size: It could hold an estimated 50,000 to 80,000 spectators, who watched a variety of events.",
+   "verdict": "found",
+   "quote": "It could hold an estimated 50,000 to 80,000 spectators at various points in its history, having an average audience of some 65,000; it was used for gladiatorial contests and public spectacles including animal hunts, executions, re-enactments of famous battles, dramas based on…",
+   "source": {
+    "title": "Colosseum - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Colosseum"
+   }
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "text": "Modern Status: Today, it is one of Italy's top tourist attractions, a UNESCO World Heritage Site, and a global symbol of both the grandeur and the cruelty of ancient Rome.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing lived from 1912 to 1954.",
+   "verdict": "found",
+   "quote": "Alan Mathison Turing (/ ˈtjʊərɪŋ /; 23 June 1912 – 7 June 1954) was an English mathematician and logician [6] widely regarded as the father of theoretical computer science. [7] .",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing was an English mathematician, computer scientist, logician, and cryptanalyst.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing worked at Bletchley Park during World War II.",
+   "verdict": "found",
+   "quote": "During World War II, he worked at the Government Code and Cypher School at Bletchley Park, Britain's codebreaking centre, and focused on decrypting German naval messages as the head of Hut 8.",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing cracked intercepted coded messages, most notably the German Enigma machine.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing created an electromechanical machine called the Bombe.",
+   "verdict": "found",
+   "quote": "Within weeks of arriving at Bletchley Park, Turing had specified an electromechanical machine called the bombe, which could break Enigma more effectively than the Polish bomba kryptologiczna, from which its name was derived.",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "In 1936, Alan Turing introduced the concept of the Universal Turing Machine.",
+   "verdict": "found",
+   "quote": "Turing showed in 1936 that Church’s thesis was equivalent to his own, by proving that every lambda-definable function is computable by the universal Turing machine and vice versa.",
+   "source": {
+    "title": "Alan Turing | Biography, Facts, Computer, Machine, Education ...Alan Turing: Biography, Code Breaking, Computer & Death | HISTORYAlan Turing - Computer Designer, Codebreaker, Enigma | BritannicaAlan Turing - Education, Movie & Quotes - Biography10 Facts About Enigma Codebreaker Alan Turing - History HitAlan Turing - Stanford Encyclopedia of Philosophy",
+    "location": "https://www.britannica.com/biography/Alan-Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing proposed the Turing Test in 1950.",
+   "verdict": "found",
+   "quote": "In 1950 Turing published in the philosophy journal Mind his paper \"Computing Machinery and Intelligence\": in this he addressed the problem of artificial intelligence, and proposed an experiment that became known as the Turing test, an attempt to define a standard for a…",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing was prosecuted in 1952 by the British government for his homosexuality.",
+   "verdict": "found",
+   "quote": "In 1952, after acknowledging a sexual relationship with another man, Turing was prosecuted for gross indecency.",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing was subjected to chemical castration.",
+   "verdict": "found",
+   "quote": "He received probation conditional on chemical castration and lost his security clearance.",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing died of cyanide poisoning in 1954 at the age of 41.",
+   "verdict": "found",
+   "quote": "He died on 7 June 1954, aged 41, by cyanide poisoning.",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "In 2009, the British government issued a formal public apology to Alan Turing.",
+   "verdict": "found",
+   "quote": "Following a 2009 campaign, British prime minister Gordon Brown officially apologised for the \"appalling way [Turing] was treated\", and Queen Elizabeth II granted Turing a pardon in 2013.",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing was granted a posthumous royal pardon in 2013.",
+   "verdict": "found",
+   "quote": "Turing received a royal pardon posthumously in 2013.",
+   "source": {
+    "title": "Alan Turing law - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing_law"
+   }
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "text": "Alan Turing's face appears on the British £50 note.",
+   "verdict": "found",
+   "quote": "His portrait appears on the Bank of England £50 note, first released on 23 June 2021 to coincide with his birthday.",
+   "source": {
+    "title": "Alan Turing - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Alan_Turing"
+   }
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "text": "The James Webb Space Telescope is a space-based infrared telescope optimized for astronomy.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "text": "The James Webb Space Telescope was launched on December 25, 2021.",
+   "verdict": "found",
+   "quote": "The Webb was launched on 25 December 2021 on an Ariane 5 rocket from Kourou, French Guiana.",
+   "source": {
+    "title": "James Webb Space Telescope - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope"
+   }
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "text": "The James Webb Space Telescope looks back over 13.5 billion years to see the first stars and galaxies formed after the Big Bang.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "text": "The James Webb Space Telescope has a 6.5-meter primary mirror.",
+   "verdict": "found",
+   "quote": "Webb has a 6.5-meter-diameter (21-foot) gold-coated beryllium primary mirror made up of 18 separate hexagonal mirrors.",
+   "source": {
+    "title": "James Webb Space Telescope - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope"
+   }
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "text": "The primary mirror is composed of 18 hexagonal segments of gold-plated beryllium.",
+   "verdict": "found",
+   "quote": "Webb's primary mirror consists of 18 hexagonal mirror segments made of gold-plated beryllium, which together create a 6.5-meter-diameter (21 ft) mirror, compared with Hubble's 2.4 m (7 ft 10 in).",
+   "source": {
+    "title": "James Webb Space Telescope - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/James_Webb_Space_Telescope"
+   }
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "text": "The James Webb Space Telescope features a giant five-layer sunshield.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "text": "The sunshield keeps the instruments below -388°F or -233°C.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Give a short history of the Linux operating system.",
+   "text": "The history of the Linux operating system began in 1991.",
+   "verdict": "found",
+   "quote": "3 weeks ago - Linux began in 1991 as a personal project by Finnish student Linus Torvalds to create a new free operating system kernel.",
+   "source": {
+    "title": "History of Linux - Wikipedia",
+    "location": "/go/v1/AZi-P5RW3LnJazDh3AHc8g0LF0g1UlIG81jRrYK3gGhk55I7a4Ab2o2Int_NKoiPJLw_5BQg5x1FDDwvSVLumgIPa1duBC1C2CjT82Sad8EqL7NZ5k3xymKVHwC-lxf9hJ6pKqeBkEPTLpxy2_xEnck9a_TV_McjDDxCV0HpRoRC64cVXmfZoqG1ML7u8V8am5tdrLMsZgWqjTRFSOj6UwA"
+   }
+  },
+  {
+   "question": "Give a short history of the Linux operating system.",
+   "text": "The history of the Linux operating system began in Helsinki, Finland.",
+   "verdict": "found",
+   "quote": "Torvalds was born in Helsinki, Finland, on 28 December 1969, the son of journalists Anna and Nils Torvalds, the grandson of statistician Leo Törnqvist and of poet Ole Torvalds, and the great-grandson of journalist and soldier Toivo Karanko.",
+   "source": {
+    "title": "Linus Torvalds - Wikipedia",
+    "location": "https://en.wikipedia.org/wiki/Linus_Torvalds"
+   }
+  },
+  {
+   "question": "Give a short history of the Linux operating system.",
+   "text": "Linus Torvalds was a university student.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  },
+  {
+   "question": "Give a short history of the Linux operating system.",
+   "text": "Linus Torvalds started working on a free, open-source alternative to the proprietary.",
+   "verdict": "missing",
+   "quote": "",
+   "source": null
+  }
+ ],
+ "planted": [
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "right": "In 1913",
+   "wrong": "In 1923",
+   "result": "missing"
+  },
+  {
+   "question": "Who was Rabindranath Tagore?",
+   "right": "Santiniketan",
+   "wrong": "Varanasi",
+   "result": "missing"
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "right": "October 28, 1886",
+   "wrong": "October 28, 1896",
+   "result": "conflict"
+  },
+  {
+   "question": "What is the Statue of Liberty and who designed it?",
+   "right": "French sculptor",
+   "wrong": "Italian sculptor",
+   "result": "skipped"
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "right": "Shah Jahan** in 1638",
+   "wrong": "Aurangzeb** in 1638",
+   "result": "conflict"
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "right": "completed in 1648",
+   "wrong": "completed in 1668",
+   "result": "conflict"
+  },
+  {
+   "question": "Tell me about the Red Fort in Delhi.",
+   "right": "Site** in 2007",
+   "wrong": "Site** in 1997",
+   "result": "conflict"
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "right": "1921 Nobel Prize in Physics",
+   "wrong": "1931 Nobel Prize in Physics",
+   "result": "conflict"
+  },
+  {
+   "question": "Who was Albert Einstein?",
+   "right": "photoelectric effect",
+   "wrong": "Doppler effect",
+   "result": "skipped"
+  },
+  {
+   "question": "Tell me about the Sydney Opera House.",
+   "right": "Danish architect",
+   "wrong": "Swedish architect",
+   "result": "conflict"
+  },
+  {
+   "question": "Tell me about the Sydney Opera House.",
+   "right": "October 20, 1973",
+   "wrong": "October 20, 1983",
+   "result": "conflict"
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "right": "April 26, 1986",
+   "wrong": "April 26, 1988",
+   "result": "conflict"
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "right": "Reactor Number 4",
+   "wrong": "Reactor Number 2",
+   "result": "missing"
+  },
+  {
+   "question": "What happened in the Chernobyl disaster?",
+   "right": "30-kilometer (19-mile)",
+   "wrong": "80-kilometer (50-mile)",
+   "result": "missing"
+  },
+  {
+   "question": "When was the Panama Canal built and why does it matter?",
+   "right": "August 15, 1914",
+   "wrong": "August 15, 1924",
+   "result": "conflict"
+  },
+  {
+   "question": "When was the Panama Canal built and why does it matter?",
+   "right": "Atlantic Ocean to the Pacific",
+   "wrong": "Atlantic Ocean to the Indian",
+   "result": "conflict"
+  },
+  {
+   "question": "Who founded Microsoft and when?",
+   "right": "April 4, 1975",
+   "wrong": "April 4, 1985",
+   "result": "conflict"
+  },
+  {
+   "question": "Who founded Microsoft and when?",
+   "right": "Paul Allen",
+   "wrong": "Steve Jobs",
+   "result": "conflict"
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "right": "Emperor Vespasian",
+   "wrong": "Emperor Nero",
+   "result": "conflict"
+  },
+  {
+   "question": "Tell me about the Colosseum in Rome.",
+   "right": "50,000 to 80,000",
+   "wrong": "150,000 to 180,000",
+   "result": "conflict"
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "right": "In 1936",
+   "wrong": "In 1956",
+   "result": "missing"
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "right": "at the age of 41",
+   "wrong": "at the age of 61",
+   "result": "conflict"
+  },
+  {
+   "question": "Who was Alan Turing?",
+   "right": "£50 note",
+   "wrong": "£5 note",
+   "result": "conflict"
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "right": "December 25, 2021",
+   "wrong": "December 25, 2018",
+   "result": "conflict"
+  },
+  {
+   "question": "Tell me about the James Webb Space Telescope.",
+   "right": "6.5-meter primary",
+   "wrong": "2.5-meter primary",
+   "result": "conflict"
+  },
+  {
+   "question": "Give a short history of the Linux operating system.",
+   "right": "in 1991",
+   "wrong": "in 1981",
+   "result": "conflict"
+  },
+  {
+   "question": "Give a short history of the Linux operating system.",
+   "right": "Helsinki, Finland",
+   "wrong": "Oslo, Norway",
+   "result": "conflict"
+  }
+ ]
+}

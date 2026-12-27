@@ -8,3 +8,6 @@ __pycache__/
 *.pyc
 eval/results.csv
 .git/
+tests/
+docs/
+eval/factcheck_results.json

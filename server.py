@@ -33,11 +33,12 @@ from pydantic import BaseModel, Field
 
 from agents.executor import ToolContext
 from agents.pipeline import run_multi_agent, run_single_agent
+from factcheck import check_answer, load_judge
 from llm import LLMClient, get_setting, load_config, warm_up
 from rag import build_index
 
 APP_NAME = "Nexus"
-APP_VERSION = "1.2"               # shown by /api/info, to check which build is live
+APP_VERSION = "1.4"               # shown by /api/info, to check which build is live
 WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_SESSIONS = 50                 # in-memory document sessions (oldest dropped)
 MAX_FILE_BYTES = 10 * 1024 * 1024 # 10 MB per uploaded file
@@ -51,6 +52,7 @@ mimetypes.add_type("application/javascript", ".js")
 mimetypes.add_type("text/css", ".css")
 mimetypes.add_type("application/manifest+json", ".webmanifest")
 mimetypes.add_type("image/svg+xml", ".svg")
+mimetypes.add_type("font/woff2", ".woff2")
 
 SESSIONS: "OrderedDict[str, dict]" = OrderedDict()   # session_id -> {"docs": {}, "index": ...}
 
@@ -124,6 +126,8 @@ async def lifespan(_app: FastAPI):
         try:
             label = await warm_up(load_config())
             log.info("LLM ready (%s)", "demo mode" if label == "demo" else "connected")
+            if label != "demo":
+                await asyncio.to_thread(load_judge)     # the fact-check model, ready before the first question
         except Exception as error:  # never block startup
             log.warning("warm-up failed: %s", type(error).__name__)
     asyncio.create_task(warm())
@@ -140,6 +144,7 @@ class ChatRequest(BaseModel):
     web: bool = True
     team: bool = True
     deep: bool = False
+    utc_offset: int = Field(default=330, ge=-840, le=840)  # user's clock: minutes ahead of UTC (India)
 
 
 def public_url() -> str:
@@ -210,7 +215,7 @@ async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
 
     async def run() -> None:
         try:
-            client = LLMClient(load_config())
+            client = LLMClient(load_config(), utc_offset=req.utc_offset)
             ctx = ToolContext(doc_index=session(req.session_id)["index"],
                               web_enabled=req.web and not client.demo)
             runner = run_multi_agent if req.team else run_single_agent
@@ -224,6 +229,8 @@ async def chat(req: ChatRequest, request: Request) -> StreamingResponse:
                 "verified": a.verified, "notes": a.notes, "mode": result.mode,
                 "calls": result.stats.llm_calls, "tokens": result.stats.approx_tokens,
                 "busy": bool(result.warnings), "demo": client.demo})
+            if not client.demo and not result.warnings:   # the answer is on screen: now check its facts
+                await check_answer(client, a, ctx, emit)
         except Exception:  # noqa: BLE001
             log.exception("chat failed")
             queue.put_nowait({"type": "error", "message": "Something went wrong. Please try again."})
