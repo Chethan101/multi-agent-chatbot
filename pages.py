@@ -25,6 +25,7 @@ import urllib.request
 import zlib
 from collections import Counter
 from dataclasses import dataclass
+from itertools import groupby, zip_longest
 
 import lxml.etree
 import lxml.html
@@ -96,9 +97,10 @@ class Part:
         return "| " + " – ".join(x for x in (self.above, row) if x)
 
 
-def choose(parts: list[Part], query: str, limit: int, lead: int = 0) -> set[int]:
-    """The numbers of the parts that fit the question best. The info box and the first few
-    parts (lead) always come along: in an encyclopedia they hold the main facts."""
+def choose(parts: list[Part], query: str, limit: int, lead: int = 0) -> tuple[set[int], list[int]]:
+    """The numbers of the parts that fit the question best, and of all parts that share a word
+    with it, best first. The info box and the first few parts (lead) are always chosen: in an
+    encyclopedia they hold the main facts."""
     chosen: set[int] = set()
     room = limit
 
@@ -135,25 +137,26 @@ def choose(parts: list[Part], query: str, limit: int, lead: int = 0) -> set[int]
     for key, score in scores.items():
         if score < ranked[0][0] * WEAK_PART or not take(sorted(groups[key])):
             break
-    return chosen
+    return chosen, [i for _, i in ranked]
 
 
 def extract(parts: list[Part], query: str, limit: int, limit_facts: int = 0, lead: int = 0) -> tuple[str, str]:
     """What the experts read of a page: the parts that fit the question, with what stands above
     them. And what the fact check gets: the same, and as much of the rest as there is room for."""
-    chosen = choose(parts, query, limit, lead)
-    shown, place = [], ""
-    for i in sorted(chosen):
-        if parts[i].place != place:
-            place = parts[i].place
-            shown.append(f"({place})" if place else "")
-        shown.append(parts[i].text)
+    chosen, fitting = choose(parts, query, limit, lead)
+    shown = []
+    for place, group in groupby((parts[i] for i in sorted(chosen)), key=lambda p: p.place):
+        rows = list(group)
+        if rows[0].columns and len(rows) < 3:         # safer to read than the 9th cell of one row
+            shown += [p.line().removeprefix("| ") for p in rows]
+        else:
+            shown += [f"({place})" if place else "", *(p.text for p in rows)]
     lines = [p.line() for p in parts]
     room = limit_facts - sum(len(lines[i]) for i in chosen)
-    for i, line in enumerate(lines):
-        if i not in chosen and len(line) <= room:
+    for i in (*fitting, *range(len(parts))):
+        if i not in chosen and len(lines[i]) <= room:
             chosen.add(i)
-            room -= len(line)
+            room -= len(lines[i])
     return "\n".join(shown).strip(), "\n".join(lines[i] for i in sorted(chosen))
 
 
@@ -173,6 +176,54 @@ def _chunks(text: str) -> list[str]:
     return chunks
 
 
+class Table:
+    """Puts cells where they belong. They can reach over several columns or rows: a "Bought"
+    above "Overseas" and "Total" gives the columns "Bought Overseas" and "Bought Total"."""
+
+    def __init__(self, title: str = "") -> None:
+        self.title = title
+        self.section = ""                                # a line across the table: a title for the rows below
+        self.names: list[str] = []                       # of the columns
+        self.in_head = True
+        self.hanging: dict[int, tuple[str, int]] = {}    # cells that reach down into the next rows
+
+    def _fill(self, cells: list[tuple[str, int, int]], head: bool) -> list[str]:
+        row: list[str] = []
+        waiting = list(reversed(cells))
+        while waiting or len(row) in self.hanging:
+            if len(row) in self.hanging:
+                text, rows = self.hanging.pop(len(row))
+                wide = 1
+            else:
+                text, wide, rows = waiting.pop()
+            for n in range(wide):
+                if rows > 1:
+                    self.hanging[len(row)] = (text, rows - 1)
+                row.append(text if head or n == 0 else "")
+        return row
+
+    def add(self, cells: list[tuple[str, int, int]], head: bool, heading: str) -> Part | None:
+        """cells: (text, columns, rows). Returns the row, or None if it is a part of the head."""
+        row = self._fill(cells, head)
+        filled = [text for text in row if text]
+        if len(filled) < 2 or head and len(cells) == 1 and len(row) > 1:
+            self.section = filled[0] if filled else self.section
+        elif not head:
+            self.in_head = False
+            table = " – ".join(x for x in (self.title, self.section) if x)
+            return Part(" | ".join(row)[:600], " – ".join(x for x in (heading, table) if x), table, " | ".join(self.names))
+        elif self.in_head:
+            self.names = [a if a == b or not b else f"{a} {b}".strip() for a, b in zip_longest(self.names, row, fillvalue="")]
+        else:
+            self.names, self.in_head = row, True
+        return None
+
+
+def _span(value: str | None) -> int:
+    """How many columns or rows a cell takes."""
+    return min(int(value), 60) if value and value.isdigit() and value != "0" else 1
+
+
 # --------------------------------------------------------------------------
 # Wikipedia: from the source text of an article
 # --------------------------------------------------------------------------
@@ -185,6 +236,7 @@ MONEY = {"c": "crore", "l": "lakh", "m": "million", "b": "billion"}
 LINK = re.compile(r"\[\[(?!(?:File|Image|Category):)(?:[^\[\]|]*\|)?([^\[\]|]*)\]\]", re.IGNORECASE)
 PICTURE = re.compile(r"\[\[(?:File|Image|Category):[^\[\]]*\]\]", re.IGNORECASE)
 OUTSIDE_LINK = re.compile(r"\[(?:https?:)?//\S+\s*([^\]]*)\]")
+SPAN = re.compile(r"\b(col|row)span\s*=\s*[\"']?\s*(\d+)", re.IGNORECASE)
 CELL_STYLE = re.compile(r"^\s*(?:[\w-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'|[^\s|\"']+)\s*)+\|")
 BOX_LOOKS = re.compile(r"image|logo|caption|alt\b|map|width|size|colou?r|style|module|url|align|float|border|lang\b|flag|insignia")
 HEADING = re.compile(r"(={2,6})\s*(.+?)\s*\1$")
@@ -200,16 +252,16 @@ def _template(match: re.Match) -> str:
     if "\n" in rest:
         return "\n|" + rest
     values = [v.strip() for v in rest.split("|") if not re.match(r"\s*[\w ]+=", v)]
-    if name.startswith("inr") and len(values) > 1:
-        return f"₹{values[0]} {MONEY.get(values[1], values[1])}"
+    if name.startswith("inr"):                               # {{INRConvert|2|c}} -> ₹2 crore
+        return f"₹{' '.join(MONEY.get(v, v) for v in values[:2])}"
     if name in ("convert", "cvt", "val", "sortname"):        # {{convert|828|m|ft|0}}
         return " ".join(values[:2])
-    if name in ("nbsp", "snd", "spaced ndash", "ndash", "·"):
+    if name in ("nbsp", "snd", "spaced ndash", "ndash", "en dash", "em dash", "·"):
         return " "
     if name in ("abbr", "tooltip"):
         return values[0] if values else ""
     joint = "-" if "date" in name or name == "as of" else ", " if name == "ubl" or "list" in name else " "
-    return joint.join(v for v in values if v) or ("" if rest else name)
+    return joint.join(v for v in values if v) or ("" if rest or len(name) > 12 else name)     # long names: whole tables
 
 
 def _clean(source: str) -> str:
@@ -223,21 +275,25 @@ def _clean(source: str) -> str:
     return html.unescape(re.sub(r"</?[a-zA-Z][^<>]*>", "", text)).replace("\xa0", " ")
 
 
+def _cell(source: str) -> tuple[str, int, int]:
+    """'colspan="3" | Bought' -> ("Bought", 3, 1)"""
+    style = CELL_STYLE.match(source)
+    spans = dict(SPAN.findall(style[0].lower())) if style else {}
+    return source[style.end() if style else 0:].strip(), _span(spans.get("col")), _span(spans.get("row"))
+
+
 def wiki_parts(source: str) -> list[Part]:
     """The paragraphs, list items, table rows and info box lines of an article."""
     parts: list[Part] = []
-    top = heading = title = columns = ""
-    cells: list[str] = []
+    top = heading = ""
+    table: Table | None = None       # the one we are in
+    cells: list[tuple[str, int, int]] = []
     names_only = True                # the row has only column names so far
-    in_table = False
 
     def end_row() -> None:
-        nonlocal cells, columns, names_only
-        row = " | ".join(cells)
-        if cells and names_only:
-            columns = f"{columns} / {row}" if columns else row
-        elif len(cells) > 1:
-            parts.append(Part(row, " – ".join(x for x in (heading, title) if x), title, columns))
+        nonlocal cells, names_only
+        if cells and (part := table.add(cells, names_only, heading)):
+            parts.append(part)
         cells, names_only = [], True
 
     for line in _clean(source).splitlines():
@@ -248,31 +304,35 @@ def wiki_parts(source: str) -> list[Part]:
             if len(match[1]) == 2:
                 top = match[2]
             heading = top if len(match[1]) == 2 else f"{top}, {match[2]}"
-            in_table = False
+            table = None
         elif top.lower() in END_MATTER:
             continue
         elif line.startswith("{|"):
-            in_table, title, columns, cells, names_only = True, "", "", [], True
-        elif in_table and line.startswith("|}"):
+            table, cells, names_only = Table(), [], True
+        elif table and line.startswith("|}"):
             end_row()
-            in_table = False
-        elif in_table and line.startswith("|+"):
-            title = CELL_STYLE.sub("", line[2:]).strip()
-        elif in_table and line.startswith("|-"):
+            table = None
+        elif table and line.startswith("|+"):
+            table.title = _cell(line[2:])[0]
+        elif table and line.startswith("|-"):
             end_row()
-        elif in_table and line[0] in "|!":
+        elif table and line[0] in "|!":
             names_only = names_only and line[0] == "!"
-            cells += [CELL_STYLE.sub("", cell).strip() for cell in re.split(r"\|\||!!", line[1:])]
-        elif in_table:
+            cells += [_cell(cell) for cell in re.split(r"\|\||!!", line[1:])]
+        elif table:
             if cells:
-                cells[-1] = f"{cells[-1]} {line}".strip()
+                text, *spans = cells[-1]
+                cells[-1] = (f"{text} {line}".strip(), *spans)
         elif line[0] == "|":                                 # "| height = 828 m" in an info box
             name, _, value = line[1:].partition("=")
             if value.strip() and not BOX_LOOKS.search(name):
-                parts.append(Part(f"{name.strip().replace('_', ' ')}: {value.strip()}"[:300], heading or OVERVIEW))
+                parts.append(Part(f"{name.strip().replace('_', ' ')}: {value.strip('* ')}"[:300], heading or OVERVIEW))
         elif line[0] in "*#:;":
-            if len(line) > 12:
-                parts.append(Part(line.lstrip("*#:; "), heading))
+            text = line.lstrip("*#:; ")
+            if parts and parts[-1].above == OVERVIEW:        # a list inside the info box
+                parts[-1].text = f"{parts[-1].text}, {text}"[:300]
+            elif len(line) > 12:
+                parts.append(Part(text, heading))
         elif line[0] not in "{}[" and len(line) > 30:
             parts += [Part(chunk, heading) for chunk in _chunks(line)]
     return parts
@@ -298,8 +358,8 @@ def html_parts(data: bytes, charset: str | None = None) -> list[Part]:
         root = max(boxes)[2]
 
     parts: list[Part] = []
-    heading = title = columns = ""
-    table = None
+    heading = ""
+    element, table = None, Table()
     for el in root.iter("h1", "h2", "h3", "h4", "p", "li", "tr", "dd", "blockquote"):
         if el.tag[0] == "h":
             heading = _text(el)[:150]
@@ -307,16 +367,13 @@ def html_parts(data: bytes, charset: str | None = None) -> list[Part]:
             if el.find(".//tr") is not None:                 # a table around other tables: only for the layout
                 continue
             around = next(el.iterancestors("table"), None)
-            if around is not table:
-                table, columns = around, ""
+            if around is not element:
                 caption = around.find("caption") if around is not None else None
-                title = _text(caption) if caption is not None else ""
+                element, table = around, Table(_text(caption) if caption is not None else "")
             fields = [c for c in el if c.tag in ("td", "th")]
-            cells = [_text(c) for c in fields]
-            if len(cells) > 1 and all(c.tag == "th" for c in fields):
-                columns = " | ".join(cells)
-            elif len(cells) > 1 and any(cells):
-                parts.append(Part(" | ".join(cells)[:600], " – ".join(x for x in (heading, title) if x), title, columns))
+            cells = [(_text(c), _span(c.get("colspan")), _span(c.get("rowspan"))) for c in fields]
+            if cells and (part := table.add(cells, all(c.tag == "th" for c in fields), heading)):
+                parts.append(part)
         elif next(el.iterancestors("tr", "li", "dd", "blockquote"), None) is None:
             text = _text(el)
             words = len(text.split())

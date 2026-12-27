@@ -63,7 +63,7 @@ class WithBackups(unittest.TestCase):
     BUSY = Exception("503 UNAVAILABLE. This model is currently experiencing high demand.")
 
     def setUp(self):
-        for memory in (llm._resting, llm._slow):
+        for memory in (llm._resting, llm._slow, llm._slow_in_a_row):
             memory.clear()
             self.addCleanup(memory.clear)
 
@@ -90,6 +90,15 @@ class SlowModels(WithBackups):
         self.assertEqual((text, asked), ("Next answer", {"main": 0, "second": 1}))
         llm._slow["m"] = time.time() - 1
         self.assertEqual(self.ask(main=[["Fast again"]])[0], "Fast again")
+
+    def test_a_model_that_is_often_slow_is_tried_less_often(self):
+        for minutes in (2, 4, 8):
+            self.ask(main=[[0.3, "Late"]], second=[["Quick"]])
+            self.assertAlmostEqual(llm._slow["m"] - time.time(), minutes * 60, delta=5)
+            llm._slow.clear()
+        self.ask(main=[["Fast"]], second=[])                                 # one good start, and all is forgiven
+        self.ask(main=[[0.3, "Late"]], second=[["Quick"]])
+        self.assertAlmostEqual(llm._slow["m"] - time.time(), 120, delta=5)
 
     def test_whoever_starts_first_writes_the_reply(self):
         text, asked, _ = self.ask(main=[[0.15, "The first", " one"]], second=[[0.4, "Too late"]])
@@ -123,11 +132,12 @@ class Backups(WithBackups):
         self.assertEqual((text, asked), ("Next answer", {"main": 0, "second": 1}))
         self.assertAlmostEqual(llm._resting["m"] - time.time(), 7200, delta=5)
 
-    def test_the_main_model_comes_back(self):
-        self.ask(main=[[self.BUSY]], second=[["ok"]])
-        self.assertAlmostEqual(llm._resting["m"] - time.time(), 60, delta=5)
-        llm._resting["m"] = time.time() - 1
-        self.assertEqual(self.ask(main=[["Back again"]])[0], "Back again")
+    def test_the_main_model_comes_back_by_itself(self):
+        for refusal, seconds in ((self.BUSY, 60), (self.DAILY, 7200)):       # Google says when the daily limit is reset
+            self.ask(main=[[refusal]], second=[["ok"]])
+            self.assertAlmostEqual(llm._resting["m"] - time.time(), seconds, delta=5)
+            llm._resting["m"] = time.time() - 1                              # this time is over
+            self.assertEqual(self.ask(main=[["Back again"]], second=[])[:2], ("Back again", {"main": 1, "second": 0}))
 
     def test_a_sample_reply_only_if_every_model_refuses(self):
         text, asked, client = self.ask(main=[[self.DAILY], [self.DAILY]], second=[[self.DAILY]], third=[[self.DAILY]])

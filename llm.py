@@ -20,6 +20,7 @@ import os
 import random
 import re
 import time
+from collections import Counter
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterator
@@ -63,7 +64,7 @@ PROVIDERS: dict[str, Provider] = {
 
 TIMEOUT_SECONDS = 45     # max time for one LLM call
 FIRST_WORD_SECONDS = 2.5 # a model that has not started by then gets company from the next one
-SLOW_SECONDS = 120       # after that, the slow one is asked last for this long
+SLOW_SECONDS = 120       # after that, the slow one is asked last for this long, and for longer if it happens again
 MAX_RETRIES = 3          # retries on rate-limit / overload / timeout errors
 BACKOFF_SECONDS = 1.5    # first wait; doubles each retry (1.5, 3, 6)
 CONTINUE = "Your reply was cut off. Continue with the next word{}. Do not repeat or explain anything else."
@@ -293,12 +294,20 @@ def _shared_model(provider: str, name: str, api_key: str) -> BaseChatModel:
 _resting: dict[str, float] = {}
 # Models that were slow to start, and until when the others are asked first.
 _slow: dict[str, float] = {}
+_slow_in_a_row: Counter[str] = Counter()
 
 
 def _rest(name: str, error: str) -> None:
     """Until the daily limit is reset (Google says how many seconds that takes), or for a minute."""
     wait = re.search(r"retryDelay\W+(\d+)", error) if "PerDay" in error else None
     _resting[name] = time.time() + (int(wait.group(1)) if wait else 60)
+
+
+def _was_slow(name: str) -> None:
+    """The others are asked first for two minutes, then four, then eight, up to an hour. Some
+    models are slow all day, and trying them again costs a visitor 2.5 seconds each time."""
+    _slow_in_a_row[name] += 1
+    _slow[name] = time.time() + min(SLOW_SECONDS * 2 ** (_slow_in_a_row[name] - 1), 3600)
 
 
 async def warm_up(config: LLMConfig) -> str:
@@ -479,7 +488,9 @@ class LLMClient:
                     if piece and not writer:
                         writer.append(name)
                         if name != names[0]:
-                            _slow[names[0]] = time.time() + SLOW_SECONDS
+                            _was_slow(names[0])
+                        else:
+                            _slow_in_a_row.pop(name, None)
                     if writer and writer[0] != name:
                         return
                     reason = (getattr(chunk, "response_metadata", None) or {}).get("finish_reason") or reason

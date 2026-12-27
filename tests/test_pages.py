@@ -35,6 +35,24 @@ The '''2030 auction''' was held on 15 December 2029 in [[Kochi, India|Kochi]].<r
 | Delhi Blues
 | {{INRConvert|30|l}}
 |}
+== Summary ==
+{| class="wikitable"
+! rowspan="2" | Team
+! colspan="2" | Kept
+! colspan="2" | Bought
+|-
+! Home !! Total !! Home !! Total
+|-
+| Bangalore Reds || 13 || 20 || 4 || 5
+|-
+| rowspan="2" | Delhi Blues || 12 || 16 || 6 || 9
+|-
+| 11 || 15 || 5 || 8
+|-
+| colspan="5" | Group B
+|-
+| Punjab Greens || 10 || 14 || 7 || 11
+|}
 == References ==
 * A book about Bangalore Reds and all of its players
 """
@@ -52,18 +70,29 @@ class Wikipedia(unittest.TestCase):
         self.parts = pages.wiki_parts(ARTICLE)
 
     def test_a_table_row_keeps_its_heading_and_columns(self):
-        rows = {p.text: p.place for p in self.parts if p.table}
+        rows = {p.text: p.place for p in self.parts if p.table.startswith("Set")}
         self.assertEqual(rows, {"1 | Tom Curran | Bangalore Reds | ₹2 crore": "Sold players, Batters – Set 1 – No. | Name | Team | Price",
                                 "2 | Ravi Rao | Delhi Blues | ₹30 lakh": "Sold players, Batters – Set 1 – No. | Name | Team | Price"})
 
     def test_text_and_info_box_without_markup(self):
-        self.assertEqual([p.text for p in self.parts if not p.table],
+        self.assertEqual([p.text for p in self.parts if not p.columns],
                          ["name: 2030 auction", "host: India", "fee: ₹8 crore", "The 2030 auction was held on 15 December 2029 in Kochi."])
 
     def test_only_the_rows_that_fit_the_question(self):
         text = pages.extract(self.parts, "players bought by Bangalore Reds", 2000)[0]
-        self.assertIn("(Sold players, Batters – Set 1 – No. | Name | Team | Price)\n1 | Tom Curran | Bangalore Reds | ₹2 crore", text)
+        self.assertIn("Sold players, Batters – Set 1 – Name: Tom Curran; Team: Bangalore Reds; Price: ₹2 crore", text)
         self.assertNotIn("Ravi Rao", text)
+
+    def test_a_head_with_two_lines_and_cells_over_several_rows(self):
+        lines = [p.line() for p in self.parts if p.above.startswith("Summary")]
+        self.assertEqual(lines, ["| Summary – Team: Bangalore Reds; Kept Home: 13; Kept Total: 20; Bought Home: 4; Bought Total: 5",
+                                 "| Summary – Team: Delhi Blues; Kept Home: 12; Kept Total: 16; Bought Home: 6; Bought Total: 9",
+                                 "| Summary – Team: Delhi Blues; Kept Home: 11; Kept Total: 15; Bought Home: 5; Bought Total: 8",
+                                 "| Summary – Group B – Team: Punjab Greens; Kept Home: 10; Kept Total: 14; Bought Home: 7; Bought Total: 11"])
+
+    def test_many_rows_of_one_table_share_its_head(self):
+        rows = [pages.Part(f"{i} | Player {i} | Reds", "Squad", "Squad", "No. | Name | Team") for i in range(5)]
+        self.assertEqual(pages.extract(rows, "Reds squad", 500)[0].splitlines()[:2], ["(Squad – No. | Name | Team)", "0 | Player 0 | Reds"])
 
     def test_a_question_for_the_whole_table_gets_all_of_it(self):
         text = pages.extract(self.parts, "all sold batters", 2000)[0]
@@ -77,10 +106,13 @@ class Wikipedia(unittest.TestCase):
         self.assertIn("| Sold players, Batters – Set 1 – Name: Tom Curran; Team: Bangalore Reds; Price: ₹2 crore", text)
 
     def test_the_fact_check_always_gets_what_the_experts_read(self):
-        many = [pages.Part(f"Blues sentence number {i} is not what we look for") for i in range(100)] + [pages.Part("The Reds bought Tom Curran.")]
-        for text in pages.extract(many, "Reds bought", 500, 1000):
-            self.assertIn("The Reds bought Tom Curran.", text)
-            self.assertLessEqual(len(text), 1050)
+        many = [pages.Part(f"Blues sentence number {i} is not what we look for") for i in range(100)]
+        many += [pages.Part("The Reds bought Tom Curran at the auction."), pages.Part("The Reds play in a stadium that was opened in 1974.")]
+        shown, facts = pages.extract(many, "Reds bought", 60, 1000)
+        self.assertEqual(shown, "The Reds bought Tom Curran at the auction.")
+        self.assertIn(shown, facts)
+        self.assertIn("The Reds play in a stadium that was opened in 1974.", facts)          # what fits next best, not the top of the page
+        self.assertLessEqual(len(facts), 1050)
 
     def test_never_longer_than_allowed(self):
         many = [pages.Part(f"Reds player number {i} was bought", "Sold", "Sold") for i in range(300)]
@@ -95,6 +127,11 @@ class WebPages(unittest.TestCase):
         text = " ".join(p.text for p in parts)
         for junk in ("Home news", "Read this", "All rights reserved"):
             self.assertNotIn(junk, text)
+
+    def test_a_head_with_two_lines(self):
+        parts = pages.html_parts(b"<table><caption>Teams</caption><tr><th rowspan=2>Team</th><th colspan=2>Bought</th></tr>"
+                                 b"<tr><th>Home</th><th>Total</th></tr><tr><th>Reds</th><td>4</td><td>5</td></tr></table>")
+        self.assertEqual([p.line() for p in parts], ["| Teams – Team: Reds; Bought Home: 4; Bought Total: 5"])
 
     def test_article_that_only_comes_as_data(self):
         body = "The Reds bought Tom Curran for two crore.\\nThey also bought \\u201cRavi\\u201d Rao for thirty lakh."

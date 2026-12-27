@@ -40,7 +40,7 @@ from rag import build_index
 from tools import get_ready
 
 APP_NAME = "Nexus"
-APP_VERSION = "1.5.0"               # shown by /api/info, to check which build is live
+APP_VERSION = "1.5.1"               # shown by /api/info, to check which build is live
 INDIA = 330                       # its clock, in minutes ahead of UTC
 WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_SESSIONS = 50                 # in-memory document sessions (oldest dropped)

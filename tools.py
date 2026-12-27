@@ -36,7 +36,7 @@ from pages import extract, fetch, html_parts, keywords, wiki_parts
 MAX_NEWS = 5
 MAX_WEB_RESULTS = 4
 ENOUGH_PAGES = 2             # web pages that were opened and read; then the experts can start
-ARTICLE_CHARS = 3000         # of a Wikipedia article, for the experts
+ARTICLE_CHARS = 4000         # of a Wikipedia article, for the experts
 PAGE_CHARS = 1800            # of a web page, for the experts
 FACT_CHARS = 20_000          # of every page, for the fact check
 MAX_ARTICLE_CHARS = 60_000   # of an article that the fact check opens itself

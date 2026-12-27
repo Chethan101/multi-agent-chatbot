@@ -111,7 +111,7 @@ but without the AI steps, so these numbers do not fit the table above:
 
 | | Version 1.4 | Version 1.5 |
 |---|---|---|
-| 80 facts: match a source | 48 | 52 |
+| 80 facts: match a source | 48 | 51 |
 | 23 planted errors: contradicted by a source | 17 | 20 |
 | 23 planted errors: wrongly confirmed | 1 | 1 |
 
@@ -214,7 +214,8 @@ four, because its only expert answers directly.
 
 Free models sometimes take 10 to 20 seconds to start. If a model has not written
 a word after 2.5 seconds, the next one is asked too, and whoever starts first
-writes the reply. The slow one is then asked last for two minutes.
+writes the reply. The slow one is then asked last for two minutes, and for longer
+if that happens again.
 
 The fact check comes after "Complete" and took 2 to 12 seconds, mostly waiting
 for Wikipedia.
@@ -229,8 +230,9 @@ for Wikipedia.
 - Without `WIKI_CONTACT`, Wikipedia allows only 10 requests a minute. If several
   people ask at once, more facts end as "not found".
 - Gemini's free tier allows a limited number of requests a day for each model,
-  and is sometimes busy. Then Nexus switches to a backup model. Only if all of
-  them refuse, it shows a clearly marked sample reply.
+  and is sometimes busy. Then Nexus switches to a backup model, and goes back by
+  itself when the limit is reset. Only if all of them refuse, it shows a clearly
+  marked sample reply.
 - Free web search is unreliable from shared servers. Then the experts say that
   they could not confirm something.
 - Some pages cannot be read, because they need a sign-in, refuse programs or are
