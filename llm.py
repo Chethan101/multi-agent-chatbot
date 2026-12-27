@@ -46,6 +46,7 @@ class Provider:
     embed_class: str = ""    # dotted path to a FREE embeddings class ("" = none)
     embed_model: str = ""
     extra: tuple = ()        # extra constructor kwargs, e.g. (("thinking_level", "low"),)
+    backups: tuple = ()      # used while the models above are at their limit; each has its own free limit
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -53,7 +54,8 @@ PROVIDERS: dict[str, Provider] = {
                              "langchain_google_genai.ChatGoogleGenerativeAI",
                              "langchain_google_genai.GoogleGenerativeAIEmbeddings",
                              "models/gemini-embedding-001",
-                             extra=(("thinking_level", "low"),)),   # less "thinking" = faster
+                             extra=(("thinking_level", "low"),),    # less "thinking" = faster
+                             backups=("gemini-3.1-flash-lite", "gemini-3-flash-preview")),
     "groq": Provider("GROQ_API_KEY", "llama-3.1-8b-instant", "llama-3.3-70b-versatile",
                      "langchain_groq.ChatGroq"),
     "demo": Provider("", "demo-fast", "demo-smart", ""),
@@ -285,12 +287,23 @@ def _shared_model(provider: str, name: str, api_key: str) -> BaseChatModel:
     return _MODEL_CACHE[key]
 
 
+# Models that refused a request, and until when they are left alone.
+_resting: dict[str, float] = {}
+
+
+def _rest(name: str, error: str) -> None:
+    """Until the daily limit is reset (Google says how many seconds that takes), or for a minute."""
+    wait = re.search(r"retryDelay\W+(\d+)", error) if "PerDay" in error else None
+    _resting[name] = time.time() + (int(wait.group(1)) if wait else 60)
+
+
 async def warm_up(config: LLMConfig) -> str:
-    """Open connections before the first user arrives (tiny calls, both slots)."""
+    """Open connections before the first user arrives (one tiny call per model)."""
     client = LLMClient(config)
     if client.demo:
         return "demo"
-    await asyncio.gather(*(client.ask(slot, "Reply with OK.", "OK?") for slot in ("fast", "smart")))
+    slots = ("fast",) if config.fast_model == config.smart_model else ("fast", "smart")
+    await asyncio.gather(*(client.ask(slot, "Reply with OK.", "OK?") for slot in slots))
     return client.mode_label
 
 
@@ -342,12 +355,17 @@ class LLMClient:
             self._switch_to_demo("auth")
 
     # ---- model creation -------------------------------------------------
+    def _name(self, slot: str) -> str:
+        """The model for slot 'fast' or 'smart', or the first backup while that one is resting."""
+        first = self.config.fast_model if slot == "fast" else self.config.smart_model
+        return next((n for n in (first, *PROVIDERS[self.config.provider].backups)
+                     if _resting.get(n, 0) <= time.time()), first)
+
     def _model(self, slot: str) -> BaseChatModel:
         """Return (and cache) the chat model for slot 'fast' or 'smart'."""
         if self.demo:
             return self._models.setdefault("demo", DemoChatModel())
-        name = self.config.fast_model if slot == "fast" else self.config.smart_model
-        return _shared_model(self.config.provider, name, self.config.api_key)
+        return _shared_model(self.config.provider, self._name(slot), self.config.api_key)
 
     def embeddings(self):
         """Free provider embeddings, or None (RAG then uses local hashing)."""
@@ -377,10 +395,10 @@ class LLMClient:
                      on_token: TokenHandler | None = None) -> str:
         """Stream the FAST or SMART model; call on_token(text) for each piece.
 
-        Retries rate limits / overloads / timeouts with backoff, then falls back
-        to demo mode. A reply that breaks off halfway is continued once, so half an
-        answer is not shown as if it were complete. Never raises. Returns the full
-        reply text.
+        If a model is at its limit, overloaded or too slow, a backup model takes over at
+        once. Without a free backup: retries with backoff, then demo mode. A reply that
+        breaks off halfway is continued once, so half an answer is not shown as if it
+        were complete. Never raises. Returns the full reply text.
         """
         now = user_now(self.utc_offset)
         system += (f"\n\nFor the user it is now {now:%A, %d %B %Y, %I:%M %p} (UTC{now:%z}). Use this "
@@ -421,6 +439,7 @@ class LLMClient:
                         if on_token:
                             loop.call_soon_threadsafe(on_token, piece)
 
+            name = self._name(slot)
             try:
                 model = self._model(slot)
                 await asyncio.wait_for(asyncio.to_thread(work, model), TIMEOUT_SECONDS + 5)
@@ -435,6 +454,8 @@ class LLMClient:
             except Exception as error:  # noqa: BLE001 - classified below
                 stop["flag"] = True
                 kind = _error_kind(error)
+                if kind != "auth" and not self.demo:
+                    _rest(name, str(error))
                 if parts and (continued or attempt == MAX_RETRIES):  # it broke off twice: keep what there is
                     self.stats.llm_calls += 1
                     return "".join(parts).strip()
@@ -442,6 +463,9 @@ class LLMClient:
                     log.warning("reply broke off (%s), asking for the rest", type(error).__name__)
                     continued = True
                     await asyncio.sleep(BACKOFF_SECONDS)
+                    continue
+                if kind != "auth" and attempt < MAX_RETRIES and self._name(slot) != name:
+                    log.warning("%s: %s, now using %s", name, kind, self._name(slot))
                     continue
                 if kind in ("rate_limit", "timeout") and attempt < MAX_RETRIES:
                     await asyncio.sleep(BACKOFF_SECONDS * 2 ** attempt)

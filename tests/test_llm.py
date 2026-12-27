@@ -5,6 +5,7 @@ Run:  python -m unittest discover tests
 
 import asyncio
 import sys
+import time
 import types
 import unittest
 from datetime import datetime
@@ -52,6 +53,42 @@ class Calendar(unittest.TestCase):
             with patch.object(llm.LLMClient, "_model", lambda self, slot: model):
                 asyncio.run(client.ask("fast", "system", question))
             self.assertEqual("counted with a calendar" in model.asked[0][0].content, wanted, question)
+
+
+class Backups(unittest.TestCase):
+    """When the free limit of a model is used up, visitors must still get real answers."""
+    DAILY = Exception("429 RESOURCE_EXHAUSTED. {'quotaId': 'GenerateRequestsPerDayPerProjectPerModel-FreeTier', 'retryDelay': '7200s'}")
+    BUSY = Exception("503 UNAVAILABLE. This model is currently experiencing high demand.")
+
+    def setUp(self):
+        llm._resting.clear()
+        self.addCleanup(llm._resting.clear)
+
+    def ask(self, **models):
+        """One question. models: what each model does, e.g. main=[error]."""
+        names = dict(zip(("main", "second", "third"), ("m", *llm.PROVIDERS["google_genai"].backups)))
+        fakes = {names[k]: FakeModel(*scripts) for k, scripts in models.items()}
+        client = llm.LLMClient(llm.LLMConfig(provider="google_genai", api_key="test", fast_model="m", smart_model="m"))
+        with patch.object(llm, "_shared_model", lambda provider, name, key: fakes[name]), patch.object(llm, "BACKOFF_SECONDS", 0):
+            text = asyncio.run(client.ask("fast", "system", "user"))
+        return text, {k: len(fakes[names[k]].asked) for k in models}, client
+
+    def test_a_backup_takes_over_at_the_daily_limit(self):
+        text, asked, client = self.ask(main=[[self.DAILY]], second=[["Real answer"]])
+        self.assertEqual((text, asked, client.demo), ("Real answer", {"main": 1, "second": 1}, False))
+        text, asked, _ = self.ask(main=[], second=[["Next answer"]])         # the next question does not try again
+        self.assertEqual((text, asked), ("Next answer", {"main": 0, "second": 1}))
+        self.assertAlmostEqual(llm._resting["m"] - time.time(), 7200, delta=5)
+
+    def test_the_main_model_comes_back(self):
+        self.ask(main=[[self.BUSY]], second=[["ok"]])
+        self.assertAlmostEqual(llm._resting["m"] - time.time(), 60, delta=5)
+        llm._resting["m"] = time.time() - 1
+        self.assertEqual(self.ask(main=[["Back again"]])[0], "Back again")
+
+    def test_a_sample_reply_only_if_every_model_refuses(self):
+        text, asked, client = self.ask(main=[[self.DAILY], [self.DAILY]], second=[[self.DAILY]], third=[[self.DAILY]])
+        self.assertEqual((asked, client.demo, len(client.warnings)), ({"main": 2, "second": 1, "third": 1}, True, 1))
 
 
 class CutOffReplies(unittest.TestCase):

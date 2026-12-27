@@ -244,7 +244,7 @@ class AnswerView {
         <button class="work-head" type="button" aria-expanded="${open}"><span class="station active"></span><span class="work-text"><span aria-live="polite">Reading your question</span> <span class="work-more" hidden>${open ? "Hide work" : "Show work"}</span></span><span class="work-time"></span></button>
         <div class="route"${open ? "" : " hidden"}></div>
       </div>
-      <p class="busy" hidden>The AI service is busy right now, so this is only a sample reply. Please ask again in a minute.</p>
+      <p class="busy" hidden>The free AI service is busy or has reached today's limit, so this is only a sample reply. Please try again later.</p>
       <div class="md answer"></div>
       <div class="flagged" hidden></div>
       <div class="facts" hidden></div>

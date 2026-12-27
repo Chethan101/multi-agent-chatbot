@@ -189,8 +189,9 @@ laptop, mostly waiting for Wikipedia.
   "not found".
 - Without `WIKI_CONTACT`, Wikipedia allows only 10 requests a minute. If several
   people ask at once, more facts end as "not found".
-- Gemini's free tier is sometimes busy. Nexus tries again, then shows a clearly
-  marked sample reply.
+- Gemini's free tier allows a limited number of requests a day for each model,
+  and is sometimes busy. Then Nexus switches to a backup model. Only if all of
+  them refuse, it shows a clearly marked sample reply.
 - Free web search is unreliable from shared servers. Then the experts say that
   they could not confirm something.
 - Experts get one round of search. They do not browse further on their own.

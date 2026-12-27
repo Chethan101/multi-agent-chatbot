@@ -38,7 +38,7 @@ from llm import LLMClient, get_setting, load_config, warm_up
 from rag import build_index
 
 APP_NAME = "Nexus"
-APP_VERSION = "1.4.3"               # shown by /api/info, to check which build is live
+APP_VERSION = "1.4.4"               # shown by /api/info, to check which build is live
 WEB_DIR = Path(__file__).resolve().parent / "web"
 MAX_SESSIONS = 50                 # in-memory document sessions (oldest dropped)
 MAX_FILE_BYTES = 10 * 1024 * 1024 # 10 MB per uploaded file
