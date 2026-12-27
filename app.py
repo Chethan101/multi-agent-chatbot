@@ -107,7 +107,8 @@ def password_gate() -> None:
 # ------------------------------------------------------------ backend bits --
 def make_client() -> LLMClient:
     """Provider, key and models come only from backend config (.env / Secrets)."""
-    return LLMClient(load_config())
+    behind_utc = st.context.timezone_offset  # the browser's clock, in minutes (None if unknown)
+    return LLMClient(load_config(), utc_offset=None if behind_utc is None else -behind_utc)
 
 
 def add_documents(files) -> str:

@@ -15,11 +15,13 @@ from __future__ import annotations
 import asyncio
 import importlib
 import json
+import logging
 import os
 import random
 import re
 import time
 from dataclasses import dataclass, field
+from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Iterator
 
 from dotenv import load_dotenv
@@ -60,6 +62,8 @@ PROVIDERS: dict[str, Provider] = {
 TIMEOUT_SECONDS = 45     # max time for one LLM call
 MAX_RETRIES = 3          # retries on rate-limit / overload / timeout errors
 BACKOFF_SECONDS = 1.5    # first wait; doubles each retry (1.5, 3, 6)
+CONTINUE = "Your reply was cut off. Continue with the next word{}. Do not repeat or explain anything else."
+log = logging.getLogger("nexus.llm")
 
 
 def get_setting(name: str, default: str = "") -> str:
@@ -290,11 +294,33 @@ async def warm_up(config: LLMConfig) -> str:
     return client.mode_label
 
 
+def _continue(messages: list, text: str) -> tuple[list, str]:
+    """Ask for the rest of a reply that broke off. Returns the messages and the last
+    word, which may be cut in half: the rest starts with it, so nothing gets glued
+    together ("University of" + "Helsinki") or split ("sys" + "tem")."""
+    word = "" if text[-1].isspace() else text.split()[-1]
+    before = text[:len(text) - len(word)]
+    ask = CONTINUE.format(f', which begins with "{word}"' if word else "")
+    return [*messages, *([AIMessage(content=before)] if before.strip() else []), HumanMessage(content=ask)], word
+
+
+def user_now(utc_offset: int | None = None) -> datetime:
+    """The date and time on the USER's clock, not the server's.
+
+    Cloud servers run on UTC, where it is still yesterday until 5:30 AM in India.
+    utc_offset: minutes ahead of UTC, sent by the browser (India: 330).
+    None: this computer's own clock (terminal and evaluation).
+    """
+    zone = None if utc_offset is None else timezone(timedelta(minutes=utc_offset))
+    return datetime.now(timezone.utc).astimezone(zone)
+
+
 class LLMClient:
     """Gives agents `await client.ask(...)` and `await client.stream(...)`."""
 
-    def __init__(self, config: LLMConfig):
+    def __init__(self, config: LLMConfig, utc_offset: int | None = None):
         self.config = config
+        self.utc_offset = utc_offset
         self.stats = Stats()
         self.warnings: list[str] = []   # details for the server log (never the key)
         self.demo = config.provider == "demo"
@@ -339,41 +365,69 @@ class LLMClient:
         """Stream the FAST or SMART model; call on_token(text) for each piece.
 
         Retries rate limits / overloads / timeouts with backoff, then falls back
-        to demo mode. Never raises. Returns the full reply text.
+        to demo mode. A reply that breaks off halfway is continued once, so half an
+        answer is not shown as if it were complete. Never raises. Returns the full
+        reply text.
         """
-        system += (f"\n\nToday's date is {time.strftime('%Y-%m-%d')}. Your training data may be "
-                   f"out of date: for recent events trust the provided context, or say you "
-                   f"are not sure.")
+        now = user_now(self.utc_offset)
+        system += (f"\n\nFor the user it is now {now:%A, %d %B %Y, %I:%M %p} (UTC{now:%z}). Use this "
+                   f"for any question about today's date, the day of the week or the time. "
+                   f"Your training data may be out of date: for recent events trust the "
+                   f"provided context, or say you are not sure.")
         messages = [SystemMessage(content=system), HumanMessage(content=user)]
         loop = asyncio.get_running_loop()
 
-        for attempt in range(MAX_RETRIES + 1):
-            parts: list[str] = []
-            stop = {"flag": False}  # tells a timed-out worker thread to stop sending
+        parts: list[str] = []       # kept when the stream breaks off: the user has already seen it
+        continued = False
 
-            def work(model: BaseChatModel) -> str:
-                for chunk in model.stream(messages):
+        for attempt in range(MAX_RETRIES + 1):
+            stop = {"flag": False}  # tells a timed-out worker thread to stop sending
+            ended = {"why": ""}
+            ask, cut = _continue(messages, "".join(parts)) if parts else (messages, "")
+
+            def work(model: BaseChatModel, ask=ask, cut=cut, stop=stop, ended=ended) -> None:
+                start = ""
+                for chunk in model.stream(ask):
                     if stop["flag"]:
                         break
+                    ended["why"] = (getattr(chunk, "response_metadata", None) or {}).get("finish_reason") or ended["why"]
                     piece = _to_text(chunk.content)
+                    if cut:             # the rest starts with a word that is already on the screen
+                        start = (start + piece).lstrip()
+                        if len(start) < len(cut):
+                            continue
+                        if start.startswith(cut):
+                            piece = start[len(cut):]
+                        else:           # not repeated: "perform" + "ing", but "designed by" + "Jørn Utzon"
+                            piece = start if start[0].islower() or start[0].isdigit() else " " + start
+                        cut = ""
                     if piece:
                         parts.append(piece)
                         if on_token:
                             loop.call_soon_threadsafe(on_token, piece)
-                return "".join(parts)
 
             try:
                 model = self._model(slot)
-                text = await asyncio.wait_for(asyncio.to_thread(work, model), TIMEOUT_SECONDS + 5)
+                await asyncio.wait_for(asyncio.to_thread(work, model), TIMEOUT_SECONDS + 5)
+                if parts and not continued and attempt < MAX_RETRIES and str(ended["why"]).upper() not in ("", "STOP"):
+                    log.warning("reply cut off (%s), asking for the rest", ended["why"])
+                    continued = True
+                    continue
                 self.stats.llm_calls += 1
+                text = "".join(parts)
                 self.stats.approx_tokens += (len(system) + len(user) + len(text)) // 4
                 return text.strip()
             except Exception as error:  # noqa: BLE001 - classified below
                 stop["flag"] = True
-                if parts:  # some text already streamed to the user: keep it
+                kind = _error_kind(error)
+                if parts and (continued or attempt == MAX_RETRIES):  # it broke off twice: keep what there is
                     self.stats.llm_calls += 1
                     return "".join(parts).strip()
-                kind = _error_kind(error)
+                if parts:
+                    log.warning("reply broke off (%s), asking for the rest", type(error).__name__)
+                    continued = True
+                    await asyncio.sleep(BACKOFF_SECONDS)
+                    continue
                 if kind in ("rate_limit", "timeout") and attempt < MAX_RETRIES:
                     await asyncio.sleep(BACKOFF_SECONDS * 2 ** attempt)
                     continue
