@@ -7,6 +7,7 @@ import asyncio
 import sys
 import types
 import unittest
+from datetime import datetime
 from pathlib import Path
 from unittest.mock import patch
 
@@ -35,6 +36,22 @@ def ask(*scripts):
     with patch.object(llm.LLMClient, "_model", lambda self, slot: model), patch.object(llm, "BACKOFF_SECONDS", 0):
         text = asyncio.run(client.stream("fast", "system", "user", seen.append))
     return text, "".join(seen), model, client
+
+
+class Calendar(unittest.TestCase):
+    def test_days_until_the_coming_months(self):
+        text = llm.day_counts(datetime(2026, 12, 27, 0, 30))
+        self.assertIn("5 until 1 January 2027, 36 until 1 February 2027", text)
+        self.assertIn("339 until 1 December 2027", text)
+        self.assertIn(": 1 until 1 March 2028", llm.day_counts(datetime(2028, 2, 29)))      # leap year
+
+    def test_only_questions_about_days_get_the_numbers(self):
+        for question, wanted in (("how many days left for new year?", True), ("who is the president of india?", False)):
+            model = FakeModel(["ok"])
+            client = llm.LLMClient(llm.LLMConfig(provider="google_genai", api_key="test", fast_model="m", smart_model="m"))
+            with patch.object(llm.LLMClient, "_model", lambda self, slot: model):
+                asyncio.run(client.ask("fast", "system", question))
+            self.assertEqual("counted with a calendar" in model.asked[0][0].content, wanted, question)
 
 
 class CutOffReplies(unittest.TestCase):

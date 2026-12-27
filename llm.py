@@ -21,7 +21,7 @@ import random
 import re
 import time
 from dataclasses import dataclass, field
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Iterator
 
 from dotenv import load_dotenv
@@ -315,6 +315,19 @@ def user_now(utc_offset: int | None = None) -> datetime:
     return datetime.now(timezone.utc).astimezone(zone)
 
 
+COUNTS_DAYS = re.compile(r"\b(?:days?|weeks?|months?|countdown)\b", re.IGNORECASE)
+
+
+def day_counts(now: datetime) -> str:
+    """The days until the first of each coming month. AI models miscount them:
+    on 27 December many answers said "4 days left until New Year's Day"."""
+    today = now.date()
+    firsts = [date(today.year + (today.month + n) // 12, (today.month + n) % 12 + 1, 1) for n in range(12)]
+    return ("Days from today, counted with a calendar: "
+            + ", ".join(f"{(first - today).days} until 1 {first:%B %Y}" for first in firsts)
+            + ". Work out every number of days from these, and do not count yourself.")
+
+
 class LLMClient:
     """Gives agents `await client.ask(...)` and `await client.stream(...)`."""
 
@@ -374,6 +387,8 @@ class LLMClient:
                    f"for any question about today's date, the day of the week or the time. "
                    f"Your training data may be out of date: for recent events trust the "
                    f"provided context, or say you are not sure.")
+        if COUNTS_DAYS.search(user):
+            system += " " + day_counts(now)
         messages = [SystemMessage(content=system), HumanMessage(content=user)]
         loop = asyncio.get_running_loop()
 

@@ -47,8 +47,8 @@ evidence itself ([factcheck.py](factcheck.py)):
 1. One short AI call splits the answer into single facts ("Turing was born in
    1912", "Turing was born in London"). Advice, opinions and questions are left
    out. An answer without names, numbers or definitions is not checked at all.
-   Today's date and the time are left out too: they come from your own clock,
-   not from a web page.
+   Today's date, the time and countdowns are left out too: they come from your
+   own clock and a calendar, not from a web page.
 2. For each fact, the best passages are picked (BM25) from the pages the experts
    read, your files, and Wikipedia articles opened for these facts.
 3. A small language model for natural language inference reads each passage with
